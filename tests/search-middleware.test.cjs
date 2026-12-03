@@ -3,7 +3,10 @@ const root=path.resolve(__dirname,'..');
 let hooks, beforeCount=0, dbReads=0, innerValues=[], anchorPolicy;
 global.HTMLRewriter=class{constructor(){hooks=new Map()}on(selector,hook){hooks.set(selector,hook);return this;}transform(response){return response;}};
 (async()=>{
- const source=fs.readFileSync(path.join(root,'functions/_middleware.js'),'utf8');const {onRequest}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const source=fs.readFileSync(path.join(root,'functions/_middleware.js'),'utf8');const {onRequest,publicFooterHtml}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ assert.equal(publicFooterHtml('<a href="https://temple.atawi.link/?fga_internal=1&amp;utm_source=iwata#top">寺</a>'), '<a href="https://temple.atawi.link/?utm_source=iwata#top">寺</a>');
+ assert.equal(publicFooterHtml('<a href="/local/?other=1">通常</a>'), '<a href="/local/?other=1">通常</a>');
+ assert.equal(publicFooterHtml(null),null);
  async function request(route,type='text/html',host='iwata-monogatari.net'){
   beforeCount=0;dbReads=0;innerValues=[];anchorPolicy=null;
   const context={request:new Request('https://'+host+route),next:async()=>new Response('original',{headers:{'Content-Type':type}}),env:{ASSETS:{fetch:async()=>new Response('<a href="/c019">partial</a>')},DB:{prepare:sql=>{assert.match(sql,/^SELECT html FROM site_fragments/);dbReads++;return {bind:()=>({first:async()=>({html:'<a href="https://example.org/?utm_source=iwata">public footer</a>'})})};}}}};

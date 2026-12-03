@@ -27,7 +27,23 @@ async function fetchFooterFromDb(context) {
 }
 
 async function fetchFooterHtml(context) {
-  return (await fetchFooterFromDb(context)) || fetchPartial(context, "/partials/footer.html");
+  const html = (await fetchFooterFromDb(context)) || await fetchPartial(context, "/partials/footer.html");
+  return publicFooterHtml(html);
+}
+
+// Both D1-managed and file-based footers are public navigation. An old D1
+// fragment must not turn ordinary readers into persistent internal visitors.
+export function publicFooterHtml(html) {
+  if (!html) return html;
+  return html.replace(/(<a\b[^>]*?\shref=["'])([^"']+)(["'])/gi, (all, before, href, after) => {
+    try {
+      const url = new URL(href.replaceAll('&amp;', '&'));
+      const keys = ['fga_internal','fujigaoka_analytics_internal','atawi_internal'];
+      if (!keys.some(key => url.searchParams.has(key))) return all;
+      for (const key of keys) url.searchParams.delete(key);
+      return before + url.href.replaceAll('&', '&amp;') + after;
+    } catch { return all; }
+  });
 }
 
 // Keep the centrally managed footer and fill only entries missing from its culture list.
