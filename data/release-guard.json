@@ -1,6 +1,6 @@
 {
-  "generated_at_unix": 1796423720,
-  "generation": 20261204223520,
+  "generated_at_unix": 1796556706,
+  "generation": 20261206113146,
   "git_commit_at_stamp": "",
   "policy": {
     "latest_article_limit": 120,
@@ -31,11 +31,11 @@
     },
     {
       "path": "c034.html",
-      "sha256": "326c585c8062fbe59e5783d204f951a0fb55a8bb1649fd6dd2ccb1c299e92255"
+      "sha256": "4769219fe195c5faf97aed07f501545838beb16612ed056018c953eaeab9b214"
     },
     {
       "path": "data/new-articles.json",
-      "sha256": "9012387d80210ce849e16d56cc6ec9002899098be1f1aa9c788e3c9d34a24e95"
+      "sha256": "f928e055e005826124dabd5c65a37bfd2c05b31ef98976c6e1e8bf9947e1bd5c"
     },
     {
       "path": "data/pages.json",
@@ -43,7 +43,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "751b27e19d8e56257f89ad961f5cfc8cda29cb056932cce5f4191c4d2b92f6d4"
+      "sha256": "27be5d7ad3e5b3e14b0b03a358adad2b70cdc5474ec33123946f47e6619efb09"
     },
     {
       "path": "package.json",
@@ -63,30 +63,30 @@
     },
     {
       "path": "sitemap.xml",
-      "sha256": "193b496fee5ee4fec0e08774d22d50be0f5701616d384330a1643fd27b5a00c6"
+      "sha256": "18deb761800f066a0ad926933673e927a20fcd9dc684f6e3f402635a04217b18"
     },
     {
       "path": "updates.html",
-      "sha256": "c653d17a85d464a0a2ba978d8183783fe7754f66482002acde43220655af8ca6"
+      "sha256": "51352870409d3f4fa9a8e688c6417a6b914c1d6550d145840e7ae4028be981ae"
     }
   ],
   "protected_urls": [
     {
-      "content_sha256": "dc1ae6082dd9416115809c97e69a09656fd717b1f95cca340945958705f0dd63",
+      "content_sha256": "f0281d4f5faf6073ba2e8ca80d42591313dbcb031b7750081b2c5112f63495a6",
       "path": "index.html",
-      "sha256": "751b27e19d8e56257f89ad961f5cfc8cda29cb056932cce5f4191c4d2b92f6d4",
+      "sha256": "27be5d7ad3e5b3e14b0b03a358adad2b70cdc5474ec33123946f47e6619efb09",
       "url": "/"
     },
     {
-      "content_sha256": "d2153779a98e45e41365bbdb5df715ac6a3c0b1e46f756ce4a0945b35f36df62",
+      "content_sha256": "5015c2cb4a1807b810dbb83a0ec03bdb0fc0cbe41d8b34eec42c0c77e524b87c",
       "path": "updates.html",
-      "sha256": "c653d17a85d464a0a2ba978d8183783fe7754f66482002acde43220655af8ca6",
+      "sha256": "51352870409d3f4fa9a8e688c6417a6b914c1d6550d145840e7ae4028be981ae",
       "url": "/updates.html"
     },
     {
-      "content_sha256": "afc947ba478ec6b3a5cded3d94a06fea2d07464f037cccb4043f2b100c31a406",
+      "content_sha256": "569cef2c77a3981476bc97830be930794bf714fc811f7e7a1234fa9ea4349dd3",
       "path": "c034.html",
-      "sha256": "326c585c8062fbe59e5783d204f951a0fb55a8bb1649fd6dd2ccb1c299e92255",
+      "sha256": "4769219fe195c5faf97aed07f501545838beb16612ed056018c953eaeab9b214",
       "url": "/c034.html"
     },
     {
@@ -142,6 +142,12 @@
       "path": "s025.html",
       "sha256": "9f64c5aa65e5b81afc1f760b73b17640b9aa21b2f5881b3358a0586cc1e1bc20",
       "url": "/s025.html"
+    },
+    {
+      "content_sha256": "e12ecd6c10ca8026f178da7925a5775aa32d478e961f075b1e884e8682ff32ee",
+      "path": "blog/20261206-iwata-iwamuro-tomyo-yomikata/index.html",
+      "sha256": "47efdf2ff12edf1ce6c718910bc93b8ddab2187314e1ade5970c1ca71f0f81d4",
+      "url": "/blog/20261206-iwata-iwamuro-tomyo-yomikata"
     },
     {
       "content_sha256": "dd125c0c69d064809282460a43946eab0322d7b57fcd017b8e833cca80305d1b",
@@ -856,21 +862,15 @@
       "path": "enshu/research/gratitude-and-nonresponse/index.html",
       "sha256": "f95652d1c0d9585b07f2b6f328a81d606ebdd6a504a04904f9fd0225cff0f802",
       "url": "/enshu/research/gratitude-and-nonresponse"
-    },
-    {
-      "content_sha256": "35d3e8b9b293c22463d323303fd464e56b6e4bca9a5f13fca7e0d81b3ea01d6a",
-      "path": "enshu/research/honorific-person-relations/index.html",
-      "sha256": "ea6f1098fb86efc07e70fa37f41ee84f1b925b3acd15cece4d390661d3f7b63e",
-      "url": "/enshu/research/honorific-person-relations"
     }
   ],
   "schema": 1,
-  "state_hash": "eabfaa8ae0db3c6ec03b7dd5617d22ee04b69567b757cf73932af9d8886811b0",
+  "state_hash": "65ff3ae9ea8d245389a8204ffa664523ac4c6062ffae8b58e84a40adfe8c08e0",
   "summary": {
     "archived_pages": 1,
     "knowledge_pages": 1322,
-    "new_articles": 1659,
-    "new_articles_sha256": "9012387d80210ce849e16d56cc6ec9002899098be1f1aa9c788e3c9d34a24e95",
+    "new_articles": 1660,
+    "new_articles_sha256": "f928e055e005826124dabd5c65a37bfd2c05b31ef98976c6e1e8bf9947e1bd5c",
     "pages_sha256": "d2080472b7e4dd6ead96575b4aad7a3ae65c08c81d380d766de5ef7c1ff342de",
     "pages_total": 1537,
     "published_pages": 1536
