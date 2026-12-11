@@ -1,3 +1,4 @@
+import {withNetwork} from '../shared/site-network/network-directory.mjs';
 async function fetchPartial(context, path) {
   const res = await context.env.ASSETS.fetch(new URL(path, context.request.url));
   if (!res.ok) return null;
@@ -72,7 +73,7 @@ function wantsReactions(pathname) {
   return !NO_REACTION_PATHS.has(p) && !p.startsWith("/admin") && p !== "/search" && !p.startsWith("/search/");
 }
 
-export async function onRequest(context) {
+async function onRequestOriginal(context) {
   const { request, next } = context;
   const url = new URL(request.url);
   // 磐南の人物別登録・集計は終了。旧リンクから他サイトの集計を表示しない。
@@ -171,4 +172,8 @@ export async function onRequest(context) {
       },
     })
     .transform(response));
+}
+
+export async function onRequest(context) {
+  return withNetwork(context, () => onRequestOriginal(context));
 }
