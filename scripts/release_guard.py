@@ -467,6 +467,35 @@ def fetch_live_text(path_url, cachebust):
         return resp.read().decode("utf-8", errors="replace")
 
 
+def network_markup(entries):
+    """Render the checked-in public directory once per path, without fetching remote data."""
+    js = """
+import {readFileSync} from 'node:fs';
+import {renderDirectory} from './shared/site-network/network-directory.mjs';
+const paths = JSON.parse(readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(paths.map(path => renderDirectory(undefined, {path}))));
+"""
+    paths = [live_url_for(entry["url"]) for entry in entries]
+    try:
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", js], input=json.dumps(paths),
+            capture_output=True, encoding="utf-8", cwd=ROOT, check=True, timeout=30,
+        )
+        return dict(zip(paths, json.loads(result.stdout), strict=True))
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise ReleaseGuardError(f"cannot render network navigation: {exc}") from exc
+
+
+def remove_network_markup(html, markup):
+    # Match only the exact pair inserted by withNetwork at the two closing tags.
+    # A changed directory, an extra block or any other body edit must still fail.
+    head = '<link rel="stylesheet" href="/_network-directory.css"></head>'
+    tail = markup + "</body>"
+    if not markup or html.count(head) != 1 or html.count(tail) != 1:
+        return html
+    return html.replace(head, "</head>", 1).replace(tail, "</body>", 1)
+
+
 def check_live_content(local=None):
     """Detect content rollback: a page whose URL still exists but whose live
     body no longer matches the stamped local file (URL-set checks are blind
@@ -483,11 +512,14 @@ def check_live_content(local=None):
 
     cachebust = f"release-guard-content-{int(time.time())}"
 
+    navigation = network_markup(entries)
+
     def check_entry(entry):
         try:
             live_text = fetch_live_text(live_url_for(entry["url"]), cachebust)
         except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
             return (entry["url"], f"fetch failed: {exc}")
+        live_text = remove_network_markup(live_text, navigation[live_url_for(entry["url"])])
         if content_sha256_text(live_text) != entry["content_sha256"]:
             return (entry["url"], "live content differs from stamped local file")
         return None
