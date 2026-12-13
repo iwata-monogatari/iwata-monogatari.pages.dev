@@ -1,0 +1,27 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-time-1213-audit]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "58e8810b4025b4913e19181f7e60fc0e1aeeac4b"
+          python - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import re
+          F=list(Path('.').rglob('*.html'))
+          for pat in ['<h1','<main','読了','emaki-diagram-zoom','tracker.js','reading-stars','reading-time','<article']:
+           a=[p for p in F if pat in p.read_text(errors='ignore')]
+           print(pat,len(a),[str(p) for p in a[:4]])
+          print(len(F),Counter(p.parts[0] if len(p.parts)>1 else '/' for p in F).most_common(40))
+          PY
