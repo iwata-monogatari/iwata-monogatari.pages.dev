@@ -130,7 +130,7 @@ jobs:
           from release_guard import fetch_live_text
           for path in ['docs/reading-review-claims-20261213.json','docs/reading-review-20261213.md','research/T044.md','work/bunkazai-157/master-list.md','data/enshu-photo-plan.json','scripts/pillar-lock.json','pages-ledger.md']:
               try:
-                  res=urllib.request.urlopen('https://iwata-monogatari.net/'+path+'?v='+str(time.time_ns()))
+                  res=urllib.request.urlopen(urllib.request.Request('https://iwata-monogatari.net/'+path, headers={'User-Agent':'Iwata release QA'}))
               except urllib.error.HTTPError as e:
                   assert e.code==404 and not e.read() and 'no-store' in e.headers.get('Cache-Control',''), (path,e.code)
               else:
