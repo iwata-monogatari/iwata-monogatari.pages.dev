@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: 93ff0f8ce7d10be1fec125fce69e1f39a703d83a
+          EXPECTED_MAIN: 6a7e76a6fbeba6ab79fb96e2bda443deb54dbaac
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -26,7 +26,7 @@ jobs:
           sys.path.insert(0,"scripts")
           from release_guard import fetch_live_text
           for i in range(48):
-              if 'data-iwata-review' in fetch_live_text('/yomu/',str(time.time_ns())):break
+              if 'read-sort' in fetch_live_text('/yomu/',str(time.time_ns())):break
               time.sleep(12)
           PY
           npm run check-live-sync
@@ -38,7 +38,9 @@ jobs:
           for p in ['/','/c034','/yomu/']:
               assert '掲載記事を再検証' in live(p),p
           assert 'dia-deck' in live('/enshu/')
-          assert 'read-form' in live('/yomu/browse.js')
+          assert 'iwataReadingStars' in live('/yomu/browse.js')
+          assert 'iwata-ratings.js' in live('/m015')
+          assert 'iwataReadingStars' in live('/assets/js/iwata-ratings.js')
           for d in json.load(open('data/pages.json'))['districts']:
               assert 'まずはこの一話' in live('/'+d['page'][:-5]),d
           for slug in 'm015 c051 u016 t004 s009 k030 r002 f002 y009'.split():
