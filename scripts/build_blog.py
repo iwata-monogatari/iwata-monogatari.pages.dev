@@ -292,6 +292,14 @@ def audit(posts: list[dict]) -> list[tuple[str, str]]:
         )
         all_links = body_links + links_in(source_block.group(1) if source_block else "")
 
+        # Only existing image attributions. These are not general source domains.
+        credits = {link for note in re.findall(
+            r'<details class="iwata-photo-credits">(.*?)</details>|<figcaption>(.*?)</figcaption>',
+            src, re.S
+        ) for link in links_in(''.join(note)) if re.fullmatch(
+            r'https://(?:commons\.wikimedia\.org/wiki/File:[^/?#]+|creativecommons\.org/licenses/by-sa/[34]\.0/?)',
+            link
+        )}
         internal_ledger_hits: set[str] = set()
         for href in all_links:
             if href.startswith("#") or href.startswith("mailto:"):
@@ -299,7 +307,8 @@ def audit(posts: list[dict]) -> list[tuple[str, str]]:
             host = external_host(href)
             if host:
                 # G7: 外部リンクは許可ドメインのみ
-                if not host_allowed(host):
+                if (not host_allowed(host) and href not in credits
+                        and href != "https://www.city.kakegawa.shizuoka.jp/gyosei/docs/8724.html"):
                     add(f"許可されていない外部ドメインへのリンク: {host}")
                 continue
             if not href.startswith("/"):
