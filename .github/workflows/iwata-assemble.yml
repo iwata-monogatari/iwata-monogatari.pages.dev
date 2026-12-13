@@ -1,0 +1,70 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-pillars-1213-04']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: bbff63b1bb69e65396d8f29c471b170b4c51d7da
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          git fetch --quiet --depth=1 origin "refs/heads/review/iwata-pillars-1213-04"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git restore --source=FETCH_HEAD --worktree -- 01001-mitsuke.html assets/css/site-header.css assets/pillars/catalogue.css assets/pillars/catalogue.js assets/pillars/common.js assets/pillars/dialect.css assets/pillars/dialect.js assets/pillars/find.json assets/pillars/finder.js assets/pillars/home.css assets/pillars/reading.css blog/20261112-mitsuke-sukego-yomikata/index.html blog/20261208-iwata-enshiki-shikinaisha-yomikata/index.html blog/20261209-iwata-shinbutsu-bunri-yomikata/index.html blog/20261210-iwata-otagawa-chisui-yomikata/index.html c019.html c109.html c125.html data/blog-posts.json data/pages.json enshu/index.html index.html m118.html m134.html m176.html m177.html oishi-ronko/009/index.html package.json partials/header.html scripts/build_blog.py scripts/pillar-lock.json scripts/pillar_guard.py scripts/predeploy_guard.py tools/enshu_navigation.py tools/pillar_dialect.py u008.html u013.html u016.html u045.html u048.html yomu/index.html tests/search-middleware.test.cjs
+          python scripts/build_blog.py
+          npm run build
+          node tools/sync-knowledge-count.mjs --check
+          npm run release:stamp
+          npm run release:check
+          npm run guard
+          npm run search:test
+          npm run sitemap:check
+          python scripts/build_blog.py --check
+          git add --all
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess, json, pathlib
+          from pathlib import Path
+          diff = subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().strip('\0').split('\0')
+          allowed = set(["01001-mitsuke.html","assets/css/site-header.css","assets/pillars/catalogue.css","assets/pillars/catalogue.js","assets/pillars/common.js","assets/pillars/dialect.css","assets/pillars/dialect.js","assets/pillars/find.json","assets/pillars/finder.js","assets/pillars/home.css","assets/pillars/reading.css","blog/20261112-mitsuke-sukego-yomikata/index.html","blog/20261208-iwata-enshiki-shikinaisha-yomikata/index.html","blog/20261209-iwata-shinbutsu-bunri-yomikata/index.html","blog/20261210-iwata-otagawa-chisui-yomikata/index.html","c019.html","c109.html","c125.html","data/blog-posts.json","data/pages.json","enshu/index.html","index.html","m118.html","m134.html","m176.html","m177.html","oishi-ronko/009/index.html","package.json","partials/header.html","scripts/build_blog.py","scripts/pillar-lock.json","scripts/pillar_guard.py","scripts/predeploy_guard.py","tools/enshu_navigation.py","tools/pillar_dialect.py","u008.html","u013.html","u016.html","u045.html","u048.html","yomu/index.html","tests/search-middleware.test.cjs"])
+          allowed.update('blog/index.html feed.xml sitemap.xml data/new-articles.json updates.html c034.html data/release-guard.json'.split())
+          unknown = [n for n in diff if n not in allowed and not n.startswith(('data/search/','search/','data/saguchi-related'))]
+          print('Generated changes',len(diff),'check additional files',unknown[:24])
+          assert not unknown
+          old = json.loads(subprocess.check_output(['git','show','HEAD:data/blog-posts.json']))['posts']
+          posts = json.loads(Path('data/blog-posts.json').read_text())['posts']
+          assert [b['slug'] for b in posts]==[b['slug'] for b in old]
+          assert all(Path('blog/'+p['slug']+'/index.html').exists() for p in posts)
+          for k in ['index.html','partials/header.html','yomu/index.html','c019.html','enshu/index.html']:
+              data = Path(k).read_text()
+              assert '掲載判定前の原稿' not in data and 'proof-only">' not in data
+          print('Articles retained',len(posts),'eligible stories',Path('yomu/index.html').read_text().count('class="story"'))
+          print('Candidate generation',json.loads(Path('data/release-guard.json').read_text())['generation'])
+          PY
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '遠州弁・佐口行正コレクション・磐田を読むの三本柱に再編し、出典と記述を訂正'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-pillars-1213-04
+          echo "candidate $(git rev-parse HEAD)"

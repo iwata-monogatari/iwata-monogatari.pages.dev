@@ -1,0 +1,140 @@
+/* Scoped to the landing page. The exercises retain their own styles. */
+body:has(main.dia-home) { background: #f8f6f0; }
+main.dia-home {
+  --ink: #18352f;
+  --leaf: #105d53;
+  --accent: #a8442f;
+  --rule: #b5c5b9;
+  --title: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  color: var(--ink);
+  background: #f8f6f0;
+  padding-block-end: 2rem;
+  line-height: 1.8;
+  line-break: strict;
+}
+.dia-home a { color: var(--leaf); text-decoration: underline; text-underline-offset: .24em; }
+.dia-home a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+.dia-home :is(a, button, input):focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.dia-home .academy-hero:has(.academy-home-hero-grid) {
+  padding: clamp(1.5rem, 3.5vw, 3.5rem) 0;
+  border-bottom: 3px solid var(--leaf);
+  overflow: visible;
+}
+.dia-home .academy-hero::before { content: none; }
+.dia-home .academy-home-hero-grid { gap: clamp(1.5rem, 5vw, 4.5rem); }
+.dia-home .academy-home-hero-copy h1 {
+  font: 600 clamp(2rem, 4.3vw, 3.5rem)/1.35 var(--title);
+  letter-spacing: .04em;
+  margin: .4rem 0 1.5rem;
+}
+.dia-home .dia-kicker { color: var(--accent); margin: 0; font-size: .9rem; letter-spacing: .14em; font-weight: bold; }
+.dia-form label { font-weight: 600; }
+.dia-form input {
+  display: block;
+  margin: .5rem 0 .65rem;
+  padding: .8rem 1rem;
+  border: 1px solid #6b827b;
+  border-radius: 4px;
+  width: 100%;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+.dia-form input::placeholder { color: #616d69; }
+.dia-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.dia-home .dia-actions button {
+  padding: .6rem .2rem;
+  border: 1px solid var(--leaf);
+  background: var(--leaf);
+  color: white;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.dia-home .dia-actions button + button { background: transparent; color: var(--leaf); }
+.dia-home .dia-actions button:hover { background: var(--ink); color: white; }
+.dia-actions small { display: block; font-weight: 400; font-size: .8rem; }
+.dia-form { margin: 0 0 1.2rem; }
+.dia-links {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: clamp(.8rem, 1.5vw, 1.4rem);
+  border-top: 1px solid var(--rule);
+}
+.dia-links b { min-width: 5em; color: var(--accent); font-size: .9rem; }
+.dia-links a { padding: .5rem 0; font-weight: 600; }
+.dia-home .iwata-photo { background: none; border: none; box-shadow: none; }
+.dia-home .iwata-photo figcaption {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .1rem .8rem;
+  padding: .55rem 0 0;
+  color: var(--ink);
+}
+.dia-home .iwata-photo small { width: 100%; font-size: .8rem; }
+.dia-home .iwata-photo :is(.iwata-photo-date, .iwata-photo-kicker) { font-size: .77rem; }
+.dia-home .iwata-photo-kicker { color: var(--accent); }
+.dia-home .iwata-photo-image:focus-visible { outline-offset: -4px; }
+.dia-home :is(.dia-reading, .dia-guide, .sources, .notice) { margin: clamp(2rem, 4vw, 3rem) 0; }
+.dia-home .dia-guide { border-top: 2px solid var(--leaf); padding-top: 1.75rem; }
+.dia-home :is(.dia-reading, .dia-guide, .sources) h2 {
+  font: 600 clamp(1.45rem, 2.6vw, 2rem)/1.5 var(--title);
+  margin: 0;
+  text-wrap: balance;
+}
+.dia-home :is(.dia-reading, .dia-guide) > p { margin: .6rem 0 1.15rem; }
+.dia-home .dia-reading article {
+  display: grid;
+  grid-template-columns: .72fr 1fr 1fr;
+  gap: 2rem;
+  padding: 1.5rem 0;
+  border-block-start: 1px solid var(--rule);
+  scroll-margin-top: 6rem;
+}
+.dia-home .dia-reading article:target { background: #e9efe7; box-shadow: -.4rem 0 var(--leaf); padding-inline: 1rem; }
+.dia-home .dia-reading h3 { font: 600 1.8rem/1.3 var(--title); margin: 0 0 .4rem; letter-spacing: .05em; }
+.dia-home .dia-reading article p { margin: .45rem 0 0; line-height: 1.8; }
+.dia-reading article a { font-weight: 600; font-size: .95rem; }
+.dia-home .dia-note { font-size: .9rem; color: #475c56; }
+.dia-home .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 1.5rem 0 1rem;
+  padding: 1rem 0;
+  gap: 0;
+}
+.dia-home .metrics > span { justify-content: center; text-align: center; padding: 0 .3rem; }
+.dia-home .metrics b { font: 500 2rem/1.35 var(--title); color: var(--accent); }
+.dia-home :is(.dia-guide, .sources) ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.75rem;
+  list-style: none;
+  padding: 0;
+  margin: .85rem 0;
+}
+.dia-home :is(.dia-guide, .sources) li { line-height: 1.6; }
+.dia-home :is(.dia-guide, .sources) li a { display: block; padding: .65rem 0; }
+.dia-home .sources { padding: clamp(1rem, 3vw, 2rem); background: #e9efe7; }
+.dia-home .sources p { font-size: .9rem; margin: 0; }
+@media (max-width: 840px) {
+  .dia-home .academy-home-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .dia-home .dia-reading article { grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .dia-reading article > div:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; }
+  .dia-home .dia-reading h3 { margin: 0; }
+}
+@media (max-width: 650px) {
+  .dia-home .dia-reading article, .dia-home :is(.dia-guide, .sources) ul { grid-template-columns: minmax(0, 1fr); }
+  .dia-home .metrics { grid-template-columns: repeat(2, 1fr); gap: .65rem 0; }
+  .dia-home .metrics span:nth-child(2) { border: 0; }
+  .dia-home .dia-links { font-size: .94rem; }
+  .dia-home .dia-links b { font-size: .84rem; min-width: 4.6em; }
+  .dia-home .academy-home-hero-copy h1 { margin-bottom: 1.1rem; }
+  .dia-home .notice { padding-inline: 1rem 0; }
+}
+
+.dia-home .dia-form input,.dia-home .dia-actions button{font-size:max(16px,var(--pillar-text))}
+.dia-home .dia-links,.dia-reading article a,.dia-home .dia-note,.dia-home .sources p{font-size:var(--pillar-text)}
+.dia-home .dia-actions small,.dia-home .dia-links b,.dia-home .dia-kicker{font-size:calc(.85 * var(--pillar-text))}

@@ -1,7 +1,7 @@
 {
   "_comment": "磐田物語 地区別ポータル 正式台帳。地区ページのカード一覧はこの台帳に基づいて管理する。published_at は新着順整列のための値で、未確認のものは date_provisional:true（表示はしない）。",
   "schema_version": 1,
-  "updated_at": "2026-11-12",
+  "updated_at": "2026-12-13",
   "districts": [
     {
       "district_id": "mitsuke",
@@ -9673,7 +9673,7 @@
       ],
       "content_type": "reading",
       "published_at": "2026-07-25",
-      "updated_at": "2026-07-25",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -11586,7 +11586,7 @@
       "show_in_all_articles": true
     },
     {
-      "title": "佐口行正氏所蔵史料 目録",
+      "title": "佐口行正コレクション｜所蔵史料目録",
       "url": "c019.html",
       "district": [
         "mitsuke"
@@ -11600,11 +11600,16 @@
       "published_at": "2026-05-19",
       "date_provisional": true,
       "status": "published",
-      "summary": "所蔵史料を一覧から探せる目録。",
+      "summary": "佐口行正氏の所蔵史料336点を、店名・地名・番号・資料の種類から探せます。",
       "parent": "01001-mitsuke.html",
       "count_as_knowledge": true,
       "show_in_updates": true,
-      "show_in_all_articles": true
+      "show_in_all_articles": true,
+      "updated_at": "2026-12-13",
+      "aliases": [
+        "佐口行正氏所蔵史料 目録",
+        "佐口行正コレクション"
+      ]
     },
     {
       "title": "二之宮はなぜ中泉と一つになったか ── 明治の合併と鹿苑神社",
@@ -16503,7 +16508,7 @@
       "show_in_updates": true,
       "show_in_all_articles": true,
       "section": "見付",
-      "updated_at": "2026-08-12",
+      "updated_at": "2026-12-13",
       "level": "L3",
       "topics": [
         "見付宿",
@@ -19399,7 +19404,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-06-26",
-      "updated_at": "2026-08-19",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -19409,14 +19414,14 @@
       "topics": [
         "大立野",
         "幕府直轄地",
-        "元明泉寺",
+        "元慈照庵",
         "水神社",
         "南御厨村"
       ],
       "level": "L2",
-      "summary": "大立野を、古い地名、幕府直轄地とする地域資料の記載、元明泉寺・水神社の記録から慎重に読む。",
+      "summary": "磐田市大立野の地名と旧村の沿革を、熊切正次『磐田ことはじめ』から読み解きます。179頁の「大立野」に載る水神社と元慈照庵の記録、南御厨村から磐田市への変遷を紹介します。",
       "source_refs": [
-        "book:磐田ことはじめ 第一編 町内の風土記:179頁（2026-08-19頁画像照合）"
+        "book:磐田ことはじめ 第一編 町内の風土記:178〜179頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -19532,7 +19537,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-06-26",
-      "updated_at": "2026-08-19",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -19548,9 +19553,9 @@
         "地名"
       ],
       "level": "L2",
-      "summary": "和口を、太田川下流左岸の地形、地域資料が記す「曲の口」という地名説明、南御厨村の一大字、阿弥陀堂の鐘の伝承から読む。",
+      "summary": "太田川下流の右岸にある和口。『磐田ことはじめ』の「和口」の項から、川の曲がりに結びつく地名の説明と、阿弥陀堂の鐘にまつわる伝承を読みます。",
       "source_refs": [
-        "book:磐田ことはじめ 第一編 町内の風土記:175〜176頁（2026-08-19頁画像照合）"
+        "book:磐田ことはじめ 第一編 町内の風土記:154頁、173頁、175〜176頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -19600,7 +19605,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-06-26",
-      "updated_at": "2026-08-19",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -19619,9 +19624,9 @@
         "小島"
       ],
       "level": "L2",
-      "summary": "明治22年の御厨村成立から、明治27年に八大字が南御厨村を設けるまでを、地域資料の記載と未確認事項を分けて読む。",
+      "summary": "明治27年（1894）に南御厨村をつくった東脇・新出・和口・東新屋・大立野・蛭池・南島・小島の八大字。『磐田ことはじめ』154頁と173頁から、分村の経緯と昭和30年の編入先をたどります。",
       "source_refs": [
-        "book:磐田ことはじめ 第一編 町内の風土記:172〜179頁（2026-08-19頁画像照合）"
+        "book:磐田ことはじめ 第一編 町内の風土記:154頁、173〜179頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -20879,7 +20884,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-07-12",
-      "updated_at": "2026-08-12",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -25614,7 +25619,7 @@
       ],
       "content_type": "reading",
       "published_at": "2026-07-23",
-      "updated_at": "2026-07-23",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -26231,7 +26236,7 @@
       ],
       "content_type": "reading",
       "published_at": "2026-07-23",
-      "updated_at": "2026-08-24",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -27613,7 +27618,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-08-12",
-      "updated_at": "2026-08-12",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -27632,10 +27637,9 @@
         "袋井宿"
       ],
       "level": "L3",
-      "summary": "村高、助郷勤高、実働人馬を区別し、相給村と複数宿への割付から助郷表を行政の設計図として読む。",
+      "summary": "村高、伝馬勤高、領有高を読み分け、助郷役の配分を検討します。一つの表から確認できる範囲を示します。",
       "source_refs": [
-        "book:東海道遠州見付宿:220〜229頁（2026-08-12全頁画像照合）",
-        "primary-via-book:宿方文書・助郷帳・水野家日記・駅逓関係文書（原本未照合）"
+        "book:東海道遠州見付宿:206〜207頁、219〜230頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -27651,7 +27655,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-08-12",
-      "updated_at": "2026-08-12",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -27670,10 +27674,9 @@
         "天保10年"
       ],
       "level": "L3",
-      "summary": "天保10年の買馬約1,100疋分・買人足約6,600人分を起点に、自前出役、代勤、御定賃銭、助成と村負担を分ける。",
+      "summary": "天保10年の買馬約1,100疋分・買人足約6,100人分を起点に、自前出役、代勤、御定賃銭、助成と村負担を分ける。",
       "source_refs": [
-        "book:東海道遠州見付宿:228〜237頁（2026-08-12全頁画像照合）",
-        "primary-via-book:宿方文書・助郷帳・水野家日記・駅逓関係文書（原本未照合）"
+        "book:東海道遠州見付宿:228〜237頁（2026-12-13 該当紙面を再照合）"
       ]
     },
     {
@@ -28748,7 +28751,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-08-19",
-      "updated_at": "2026-11-03",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -28764,9 +28767,9 @@
         "御厨村"
       ],
       "level": "L2",
-      "summary": "『磐田ことはじめ』の小字一覧を手がかりに、旧御厨村に残った鎌田・新貝・東貝塚・稗原の土地の呼び名を読む。",
+      "summary": "御厨村に残った鎌田・新貝・東貝塚・稗原の四大字。『磐田ことはじめ』の沿革と小字一覧を開き、村が分かれた経緯と土地の呼び名をたどります。",
       "source_refs": [
-        "book:磐田ことはじめ 第一編 町内の風土記:154〜157頁（2026-08-19頁画像照合）"
+        "book:磐田ことはじめ 第一編 町内の風土記:154〜157頁、173頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -28850,7 +28853,7 @@
       ],
       "content_type": "article",
       "published_at": "2026-08-19",
-      "updated_at": "2026-08-19",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "count_as_knowledge": true,
@@ -28867,9 +28870,9 @@
         "小字"
       ],
       "level": "L2",
-      "summary": "南御厨地区の小字を、旧御厨村からの分村、低地の水と道、集落の位置関係に注意して読む。",
+      "summary": "南御厨村をつくった八大字と、東脇・和口・東新屋・新出・大立野の小字を紹介。『磐田ことはじめ』173～174頁の一覧から、大字ごとに小字名と掲載頁を確かめます。",
       "source_refs": [
-        "book:磐田ことはじめ 第一編 町内の風土記:172〜179頁（2026-08-19頁画像照合）"
+        "book:磐田ことはじめ 第一編 町内の風土記:154頁、173〜179頁（2026-12-13 該当箇所を再照合）"
       ]
     },
     {
@@ -39708,7 +39711,7 @@
       ],
       "content_type": "index",
       "published_at": "2026-11-11",
-      "updated_at": "2026-11-12",
+      "updated_at": "2026-12-13",
       "date_provisional": false,
       "status": "published",
       "summary": "辞典134語と歴史資料48語、546語別作例と24会話を12場面で学ぶ。資料読解8講座で文法・音声・民俗も考える学習入口。",
@@ -39722,6 +39725,9 @@
         "例文",
         "学習",
         "クイズ"
+      ],
+      "aliases": [
+        "遠州弁"
       ]
     },
     {
@@ -43094,6 +43100,25 @@
         "遠州弁",
         "研究解説",
         "文法変化・再分析・比較方言学"
+      ]
+    },
+    {
+      "url": "yomu/",
+      "title": "磐田を読む",
+      "content_type": "index",
+      "status": "published",
+      "published_at": "2026-12-13",
+      "updated_at": "2026-12-13",
+      "summary": "磐田のことば、商店、地名を、書籍の該当ページや佐口行正コレクションの資料番号からたどります。",
+      "count_as_knowledge": false,
+      "show_in_updates": false,
+      "show_in_all_articles": false,
+      "district": [],
+      "themes": [],
+      "topics": [
+        "磐田を読む",
+        "原資料",
+        "読み物"
       ]
     }
   ]
