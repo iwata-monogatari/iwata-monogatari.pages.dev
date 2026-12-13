@@ -1,0 +1,147 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-proof1]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "6c07939ab70fc88b2a82d9dd9ed70a93dd6b7468"
+          python - <<'PY'
+          from pathlib import Path
+          import re,json,hashlib
+          def read(p):return Path(p).read_text(encoding='utf8')
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          def change(p,s):
+           old=read(p)
+           if s==old:return
+           for group in reg.values():
+            if p in group:
+             assert group[p]==sha(old),p
+             group[p]=sha(s)
+           Path(p).write_text(s,encoding='utf8')
+           print('edited',p)
+          items=[{"id":"u010","title":"三ケ野坂 ── 坂を下る東海道と、坂をよける「大正の道」","desc":"見付から太田川へ。三ケ野坂上の車井戸と道しるべ、急坂を北に迂回した「大正の道」を、市の文化財マップと図書館の調査からたどります。","sub":"見付宿から江戸に向かう人にとって、三ケ野坂は下り坂でした。ところが地図には、坂の上からまっすぐ下りず、北へ大きく回る道もあります。","labels":["三ケ野坂から太田川へ","見付宿から","東大久保へ","坂上の車井戸","弘化四年の道しるべ","三ケ野橋から西島へ"],"caption":"見付から江戸へ向かう順に並べた略図。線は実際の道の形を示しません。","body":"三ケ野に「大正の道」と書いた標示がある。どこからどこまでが、その道なのか。磐田市立図書館に寄せられた質問です。答えを探すため、図書館がひもといたのは、昭和の地図二枚でした。\n#坂を通る道と、坂をよける道\n市の文化財マップを開いて、見付宿から袋井宿の方へ指を動かしてみます。最初の目印は東大久保。安久路川が流れる小さな谷を越えると、三ケ野です。坂を下りる前に、いったん谷を横切るのが面白いところです。\n台地が切れて太田川の低地へ下りるところが三ケ野坂。袋井から来た人なら、橋を渡り、坂を上り切ったところで一息つきたくなるでしょう。ちょうどそこに、井戸と休憩の場がありました。\n@坂の上にあった「車」は何の車？\n文化財マップに出てくる言葉は「車井戸」です。滑車に縄をかけ、つるべで水をくみ上げる井戸のこと。もう一つの「立場」は、街道を行く人や荷物を運ぶ人足が途中で休む場所です。見付と袋井という二つの宿場の間にも、足を止める場所がありました。\n坂上には、弘化四年と刻まれた道しるべも紹介されています。西暦に直すと一八四七年。地図の上で井戸と立場と道しるべが近くに並んでいても、この年が分かるのは石の銘からです。井戸を掘った年まで同じとは限りません。\n@七本の道は、七つの時代？\n市の地図は、鎌倉時代から現代にかけての道をこの坂の近くで七つ数えています。いっぺんに七方向へ分かれる交差点を探すと、なかなか見つかりません。たとえば、同じ東大久保から三ケ野の坂下を目指しても、時代によって通る場所が違うのです。\n図書館の回答で手がかりになったのは、昭和28年（1953）8月の縮尺一万分の一の『磐田市地形図』と、昭和44年（1969）の『ゼンリン住宅地図』。図書館は二枚に残る道筋を、今の場所に引き直して説明しています。\n!東大久保|磐田学園の辺りから出発\n!旧東海道の北側|平らな土地を通って迂回\n!三ケ野の坂下|バイパスの三ケ野インター付近へ\n距離だけなら遠回りです。けれども、自動車で上り下りするなら、道の長さと同じくらい勾配が気になります。図書館は、大正期に自動車が急な坂を避けられるよう、この緩やかな道が造られたと推測しています。二枚の昭和の地図で追えるのは道の位置で、工事の経緯は図書館の見立てです。\n@橋の向こうは西島\nもう一度、旧東海道へ戻ります。坂を下りて太田川に出ると三ケ野橋です。文化財マップが紹介するのは長さ四十歩、幅一丈八尺の板橋。橋を渡った先からは、西島の詳しい地図に切り替わります。\n東海道に面して全海寺、街道の南には旗本の菅谷氏が構えた陣屋。須賀神社の東側の細道には「御陣屋小路」という呼び名が残るといいます。地図を橋の手前で閉じると、街道から横に入るこの小さな道を見落としてしまいます。\n@松の上から何が見えたか\n三ケ野坂の東にある大日堂は、古墳の上に建つお堂です。元亀三年（1572）、遠江に攻め入った武田軍と徳川軍が戦いました。ここから先は、土地に伝わる話です。\n徳川方の本多平八郎が、大日堂の大きな松によじ登って武田軍の動きを探ったというのです。市の文化財マップは、大日堂から袋井や浅羽の方まで見渡せることと、松に登ったという言い伝えを並べて紹介しています。\n@絵の題は「見附」、描かれた場所は三ヶ野坂\n倉敷市立美術館の作品目録に、池田遙邨が昭和6年（1931）に描いた一枚があります。絹に色を施した縦24センチ、横36センチの作品です。『昭和東海道五十三次』の中で「見附」に選ばれた場所は、宿場の町並みから東へ歩いたこの坂でした。\n作品を探すときの綴りは「見附　三ヶ野坂」。今の住所を調べるときは、市の住所表示にある「三ケ野（みかの）」です。小さな「ヶ」と大きな「ケ」を替えてみると、同じ坂が絵の題と地図の両方に現れます。\n@訂正　街道の両側に残る一里塚\n以前、三ケ野に国指定の一里塚が二つ残ると記しましたが、所在地と指定区分を取り違えました。磐田市が両側の塚を紹介しているのは、見付の阿多古山一里塚です。愛宕神社の裏と道を挟んだ北側にあり、平成17年11月21日に市の史跡に指定されました。距離の記述と、出典の分からない談話も取り下げました。","refs":[["磐田市教育委員会文化財課『太田川に育まれた風土』2009年3月、1枚目「見付宿〜三ヶ野〜西島」「大日堂と本多平八郎」","https://www.lib-iwata-shizuoka.jp/wp-content/uploads/2016/08/btoubu.pdf#page=1"],["磐田市立図書館 第131号「レファレンスの窓から」第34回。地形図・住宅地図の経路と推定はこの回答による","https://www.lib-iwata-shizuoka.jp/wp-content/uploads/2016/08/tayori1602No131.pdf"],["磐田市「市指定文化財」阿多古山一里塚","https://www.city.iwata.shizuoka.jp/sports_midokoro/bunkazai/bunkazainitsuite/1002039.html"],["倉敷市立美術館　池田遙邨「見附　三ヶ野坂」作品画像と目録","https://www.city.kurashiki.okayama.jp/kcam/collection/1008774/1008780/1008808.html"],["磐田市「旧磐田市の住所表示」三ケ野","https://www.city.iwata.shizuoka.jp/kurashi_tetsuzuki/koseki_juuminhyou_inkan/1001311/1004454.html"]]},{"id":"u011","title":"富士見台と富士見町 ── 三つの公園からたどる区画整理","desc":"富士見公園の住所は富士見町。富士見台にあるのは向荒子公園です。三つの公園の所在地と、昭和の二つの土地区画整理事業を地図で見比べます。","sub":"「富士見の公園で待ち合わせよう」。富士見台に向かうか、富士見町に向かうか。名前のよく似た公園が、県道磐田袋井線の北側に二つあります。","labels":["県道の南と北にある三つの公園","向荒子公園","富士見台16-2","富士見公園","富士見町1丁目20","富士見北公園"],"caption":"南から北へ公園を並べました。富士見北公園の住所は富士見町4丁目4です。","body":"「富士見公園」と「富士見北公園」。どちらにも富士見の名が付いていますが、両方とも住所は富士見町です。県道から南へ入った富士見台で見つかるのは、ちょっと読み方に迷う「向荒子公園」です。\n#富士見台、富士見町、そして富士見北\n向荒子と書いて「むかいあらこ」。市の施設ガイドで写真を見ると、緑の中に園路が曲がって延びています。ブランコや滑り台、ネットをよじ登る遊具が一つにまとまった公園です。所在地は磐田市富士見台16番地の2。住所の中に「丁目」が入りません。\n一方、富士見公園は富士見町一丁目。富士見北公園は同じ町の四丁目です。県道から近いのが一丁目の公園で、富士見小学校の手前まで北へ進み、西へ折れたところにあるのが四丁目の公園です。\n@写真に残る遊具を手がかりに\n子どもの頃の写真に公園名が書かれていなかったら、背景に何が写っているでしょう。市の施設ガイドを三つ並べてみると、砂場と滑り台はどこにもあります。もう一つ何か写っていれば、候補が絞れそうです。\n!向荒子公園|富士見台16-2。複合遊具とスプリング遊具\n!富士見公園|富士見町1丁目20。ジャングルジムや鉄棒\n!富士見北公園|富士見町4丁目4。小学校の近くで、滑り台と砂場がある\n遊具は取り替えられることがあります。昔の写真と今の遊具が違っていたら、学校がどちらに見えたか、県道を渡って遊びに行ったかも思い出してみてください。三つの公園の写真と地図は、末尾の市の案内から開けます。\n@郵便番号の末尾も違う\n磐田市が公開している「旧磐田市の住所表示」で、二つの町は隣り合う行に載っています。富士見台は438-0088、富士見町は438-0083。合併前の欄にも合併後の欄にも、それぞれ同じ名前が並びます。合併で富士見台が富士見町に改称された、という関係ではありません。\nところが、昭和のまちづくりを調べようと市の区画整理の一覧表を開くと、今度は「富士見台」と「富士見北」が出てきます。「町」はどこに行ったのでしょう。\n@地図の番号、6番と11番\n市の「施行箇所図」を開き、磐田バイパスから南へ目を移すと、県道磐田袋井線の近くに6番、その北に11番があります。この番号を「施行地区一覧表」の左端で探すと、二つの地区の広さと工事が進んだ時期が分かります。\n!6　富士見台|21.1ヘクタール。昭和38〜51年度（1963〜1976年度）\n!11　富士見北|23.5ヘクタール。昭和48〜59年度（1973〜1984年度）\nここでいう「富士見北」は、土地区画整理を行った範囲の名前です。公園の名にもある「北」の一字を手がかりに地図を開けば、事業の位置を探せます。ただし、事業の境界線をそのまま今の町の境と読み替えることはできません。\n二つの地区はどちらも組合施行です。最初の事業が始まって十年後、北側でも事業が始まりました。昭和48年度から51年度までは、両方の事業が並行していたことになります。南が完成してから北へ移った、と考えると、この四年度が抜け落ちます。\n@昭和46年10月12日は何の日か\n富士見台の行には、事業の最終年度より五年も早い日付があります。欄の見出しは「換地処分」。道路や公園の用地をどう生み出すかを知ると、この言葉が少し身近になります。\n市の図解では、区画整理前の土地からそれぞれ一部を出し合い、道路や公園などに充てる仕組みを「減歩」と呼んでいます。道に接するように位置や形を整えた新しい土地が「換地」です。古い住宅地図と新しい住宅地図では、同じ家を探すにも、区画の形から違っていることがあります。\n一覧表で富士見台の換地処分は昭和46年（1971）10月12日、富士見北は昭和58年（1983）11月1日です。どちらも施行期間の途中にあります。家の建った日や、公園ができた日を知りたいときは、もう一つ別の記録が必要です。\n@公園の日付は、施設ごとに\n市の公共施設カルテで向荒子公園を引くと、竣工年月日は平成4年（1992）4月1日。富士見台の換地処分から二十年以上たっています。富士見北公園の竣工は昭和59年（1984）4月2日。こちらは富士見北の換地処分の翌年です。竣工と初めて子どもたちが遊んだ日も、必ずしも同じではありません。\n@「富士見」と名付けたのは誰？\n今回たどれたのは、二つの町の住所、区画整理の時期、そして公園の記録までです。誰がいつ、どこから富士山を見てこの名を選んだのかは分かりません。以前の記事で描いた江戸時代の眺望や開墾者の体験は、富士見台での出来事と裏付けられず、取り下げました。","refs":[["磐田市「旧磐田市の住所表示」富士見台・富士見町","https://www.city.iwata.shizuoka.jp/kurashi_tetsuzuki/koseki_juuminhyou_inkan/1001311/1004454.html"],["磐田市「土地区画整理事業」換地・減歩の図解","https://www.city.iwata.shizuoka.jp/sangyou_business/kaihatsu/1009921/1011528.html"],["施行地区一覧表（令和8年10月7日現在）施行済地区6・11","https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/011/528/8_skojoukyo.pdf"],["施行箇所図　6番・11番","https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/011/528/8sekokasho.pdf"],["磐田市公共施設カルテ（令和6年度）シート番号38500・39800の竣工年月日","https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/012/011/R06karute/1401_citypark_r6-2.pdf#page=93"],["市の施設ガイド　向荒子公園の写真と地図","https://www.city.iwata.shizuoka.jp/shisetsu_guide/koen_shisetsu/kouen/1003374.html"],["市の施設ガイド　富士見公園の写真と地図","https://www.city.iwata.shizuoka.jp/shisetsu_guide/koen_shisetsu/kouen/1003401.html"],["市の施設ガイド　富士見北公園の写真と地図","https://www.city.iwata.shizuoka.jp/shisetsu_guide/koen_shisetsu/kouen/1003402.html"]]}]
+          def render(lines):
+           out=''
+           for line in lines:
+            if line.startswith('#'):out+='<h2>'+line[1:]+'</h2>'
+            elif line.startswith('@'):out+='<p style="margin-top:1.8em;color:#205448"><strong>'+line[1:]+'</strong></p>'
+            elif line.startswith('!'):
+             a,b=line[1:].split('|')
+             out+='<p style="background:#f4f7f2;border-left:3px solid #497660;padding:10px 14px;margin:4px 0"><strong>'+a+'</strong><br>'+b+'</p>'
+            else:out+='<p>'+line+'</p>'
+            out+='\n'
+           return out
+          for d in items:
+           id=d['id'];p=id+'.html';h=read(p);t=d['title'];desc=d['desc']
+           d['old']=re.search(r'"headline": "([^"]+)"',h)[1]
+           d['summary']=re.search(r'"description": "([^"]+)"',h)[1]
+           h=h.replace(d['old'],t).replace(d['summary'],desc)
+           h=re.sub(r'(<meta property="og:description" content=")[^"]+',lambda m:m[1]+desc,h)
+           h=h.replace('台地南端の開拓史と景観','町名と土地区画整理')
+           h=re.sub(r'<h1>.*?</h1>', '<h1>'+t.replace(' ── ','<br>── ')+'</h1>',h,1)
+           h=re.sub('<p class="sub">.*?</p>','<p class="sub">'+d['sub']+'</p>',h,1)
+           lines=d['body'].splitlines()
+           h=re.sub('<p class="lead">.*?</p>','<p class="lead">'+lines[0]+'</p>',h,1)
+           fig=h[h.index('<figure class="article-figure'):h.index('<details class="im-svg-transcript"')]
+           fig=re.sub('alt="[^"]+"','alt="'+d['labels'][0]+'"',fig)
+           fig=re.sub('<figcaption>.*?</figcaption>','<figcaption>'+d['caption']+'</figcaption>',fig)
+           fig+='<details class="im-svg-transcript"><summary>図の文字情報を読む</summary><p>'+' ／ '.join(d['labels'])+'</p></details></figure>\n'
+           h=h[:h.index('<figure class="article-figure')]+render(lines[1:3])+fig+render(lines[3:])+h[h.index('<!-- im-related:start -->'):]
+           refs=''.join('<li><a href="'+url+'">'+label+'</a></li>\n' for label,url in d['refs'])
+           h=h[:h.index('<div class="sources">')]+'<div class="sources"><h3>主な参考資料</h3><ul>'+refs+'</ul></div>\n'+h[h.index('<div class="article-nav">'):]
+           change(p,h)
+           svg='assets/img/quality-round4/'+id+'-guide.svg'
+           s=read(svg);labels=iter(d['labels'][1:])
+           s=re.sub('(<title[^>]*>).*?</title>',lambda m:m[1]+d['labels'][0]+'</title>',s)
+           s=re.sub('(<desc[^>]*>).*?</desc>',lambda m:m[1]+d['caption']+'</desc>',s)
+           s=re.sub('(<text [^>]+>)[^<]*(</text>)',lambda m:m[0] if '磐田物語' in m[0] else m[1]+d['labels'][0]+m[2],s)
+           s=re.sub('(<tspan [^>]+>)[^<]*(</tspan>)',lambda m:m[1]+next(labels)+m[2],s)
+           change(svg,s)
+          for path in [*Path('.').glob('*.html'),Path('01003-mikuriya/index.html'),Path('data/pages.json'),Path('data/new-articles.json')]:
+           p=str(path)
+           if p=='c034.html':continue
+           h=read(p)
+           for d in items:
+            id=d['id'];t=d['title'];desc=d['desc']
+            h=h.replace(d['old'],t).replace(d['summary'],desc)
+            h=re.sub('(<a href="/'+id+'"><span class="im-related-t">[^<]*</span><span class="im-related-d">)[^<]+',lambda m:m[1]+desc.split('。')[0]+'。',h)
+            h=re.sub('(<a href="/'+id+'">[^<]*</a></td><td class="col-theme">[^<]*</td><td class="col-desc">)[^<]+',lambda m:m[1]+desc,h)
+            h=re.sub('<h3><a href="/'+id+'">[^<]*</a></h3>\\s*<p>[^<]*</p>','<h3><a href="/'+id+'">'+t+'</a></h3><p>'+desc+'</p>',h)
+           h=h.replace('三ケ野・三ケ野坂の東海道難所と一里塚の記憶へ','三ケ野坂と大正の道へ').replace('富士見台の景勝地と近代開拓の歴史へ','富士見台と富士見町へ').replace('東海道三ケ野坂・一里塚','東海道三ケ野坂・道しるべ')
+           change(p,h)
+          for d in items:
+           r=next(e for e in json.loads(read('data/pages.json'))['pages'] if e['url']==d['id']+'.html')
+           assert r['title']==d['title'] and r['summary']==d['desc'],r
+          Path(lock).write_text(json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+          
+          PY
+          npm run build
+          npm run release:stamp
+          node --check assets/js/iwata-ratings.js
+          python scripts/pillar_guard.py
+          npm run search:test
+          npm run release:check
+          
+          git diff --stat
+          git diff --check -- tools/reading_stars.js functions/_middleware.js
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          f=[];m=[];old=[]
+          protected={e['path'] for e in json.load(open('data/release-guard.json'))['protected_urls']}
+          for p in Path('.').rglob('*.html'):
+           h=p.read_text(errors='ignore')
+           if p.parts[0]=='partials' or p.name.startswith('google') or re.search(r'<meta [^>]*http-equiv=["\x27]?refresh',h,re.I):continue
+           f.append(str(p))
+           if 'iwata-ratings.js' in h:old.append(str(p))
+           if not re.search(r'<header\b[^>]*\bgh-site\b',h) and 'iwata-ratings.js' not in h:m.append(str(p))
+           if '<h1' not in h:print('noh1',p)
+          Path('/tmp/iwata-pages.json').write_text(json.dumps(f))
+          assert all('<h1' in Path(p).read_text() for p in m)
+          assert all('im-foot' in Path(p).read_text() for p in protected.intersection(m))
+          print('PASS pages',len(f),'direct',len(old),'missing',len(m),m[:15])
+          PY
+          npm install --prefix /tmp/iwata-dom --ignore-scripts --no-audit --no-fund linkedom@0.18.12
+          node <<'JS'
+          const {parseHTML,NodeFilter}=require('/tmp/iwata-dom/node_modules/linkedom'),fs=require('fs');
+          const js=fs.readFileSync('assets/js/iwata-ratings.js','utf8');
+          const run=new Function('document','window','location','NodeFilter','Event',js);
+          const list=require('/tmp/iwata-pages.json');
+          const allowed=new Set(JSON.parse(fs.readFileSync('yomu/index.html','utf8').match(/id="read-allow">(.*?)<\/script>/)[1]));
+          let n=0;const found=new Set();
+          for(const p of list){
+           const {document,Event}=parseHTML(fs.readFileSync(p,'utf8'));
+           const pathname='/'+p.replace(/index\.html$/,'').replace(/\.html$/,'');
+           if(['/yomu/','/c034'].includes(pathname))for(const a of document.querySelectorAll('a[href]')){
+           const url=new URL(a.getAttribute('href'),'https://iwata-monogatari.net'+pathname);
+           Object.defineProperties(a,{pathname:{value:url.pathname},origin:{value:url.origin}});
+           }
+           const w={};run(document,w,{pathname,origin:'https://iwata-monogatari.net'},NodeFilter,Event);
+           const nodes=document.querySelectorAll('[data-iwata-time]');
+           const canonical=pathname.replace(/\/$/,'');
+           if(!allowed.has(canonical)&&!allowed.has(pathname)){if(nodes.length)throw Error(p);continue}
+           n++;found.add(allowed.has(pathname)?pathname:canonical);
+           if(nodes.length!==1||!(+nodes[0].dataset.iwataTime>0)||nodes[0].closest('[hidden],template'))throw Error(p);
+           if(['/', '/enshu/','/yomu/','/c019','/c034','/c001','/m015','/search/','/matsuri','/s011'].includes(pathname))console.log('PASS',pathname,nodes[0].textContent);
+          }
+          if(found.size!==allowed.size)throw Error(JSON.stringify([...allowed].filter(u=>!found.has(u))));console.log('PASS readings',found.size);console.log('PASS DOM',list.length,n,list.length-n)
+          JS
+          npm run guard
+          git add -u
+          git add data/search
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '三ケ野坂の一里塚の誤記を訂正し、富士見台の町名と区画整理を市資料で再構成'
+          echo candidate $(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/iwata-revision-1213-proof1
+          
