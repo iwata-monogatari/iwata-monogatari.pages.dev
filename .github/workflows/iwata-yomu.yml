@@ -96,12 +96,15 @@ jobs:
           assert '豊田橋' not in s and '旧見付学校、光明電鉄' in s
           p.write_text(s)
           PY
+          npm run search:build
           npm run release:stamp
           npm run release:check
           python scripts/pillar_guard.py
           npm run guard
           npm run search:check
           npm run sitemap:check
+          npm run search:test
+          git add data/search search c034.html
           git add index.html yomu/index.html scripts/pillar-lock.json data/release-guard.json
           git diff --cached --stat
           git diff --exit-code
