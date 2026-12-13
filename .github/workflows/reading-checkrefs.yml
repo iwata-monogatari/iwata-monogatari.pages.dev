@@ -1,0 +1,29 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-checkrefs]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "6c07939ab70fc88b2a82d9dd9ed70a93dd6b7468"
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          for p in Path('.').rglob('*.html'):
+           if p.parts[0]=='search':continue
+           h=p.read_text(errors='ignore')
+           hits=re.findall(r'.{0,18}(?:三[ケヶ]野一里塚|三[ケヶ]野.{0,19}一里塚|車坂|富士見台.{0,14}開拓|磐田原台地南端の景勝地).{0,24}',h)
+           if hits:print('hit',p,hits[:2])
+          for p in ['data/pages.json','data/new-articles.json']:
+           for r in next(v for v in json.load(open(p)).values() if isinstance(v,list)):
+            if r.get('id') in ['u010','u011'] or r.get('url','').startswith(('/u010','/u011')):print('row',p,str(r)[:810])
+          PY
