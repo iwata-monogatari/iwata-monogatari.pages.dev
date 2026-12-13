@@ -9,6 +9,7 @@ import re
 import tempfile
 import xml.etree.ElementTree as ET
 from difflib import SequenceMatcher
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -162,7 +163,7 @@ def main() -> int:
             if not attr(tag, "alt") and not decorative:
                 missing_alt.append((key, src))
             if src.startswith("/") and not src.startswith("//"):
-                image_path = ROOT / src.lstrip("/")
+                image_path = ROOT / urlsplit(unescape(src)).path.lstrip("/")
                 if not image_path.is_file():
                     broken_images.append((key, src))
                 elif image_path.suffix.lower() == ".svg":

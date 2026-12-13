@@ -6,6 +6,7 @@ from html import unescape
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,7 +136,7 @@ def main():
         if total >= 1500 and repeated / total >= 0.35:
             errors.append(f"{key}: 完全一致定型文の比率{repeated / total:.1%}")
         for src in re.findall(r'<img\b[^>]*\bsrc="(/assets/img/quality-round[34]/[^"]+)"', body, re.I):
-            if not (ROOT / src.lstrip("/")).is_file():
+            if not (ROOT / urlsplit(unescape(src)).path.lstrip("/")).is_file():
                 errors.append(f"{key}: 図版ファイルなし {src}")
         for figure in re.findall(r'<figure\b[^>]*class="[^"]*quality-round[34][^"]*".*?</figure>', body, re.I | re.S):
             if not re.search(r'<img\b[^>]*style="[^"]*width:100%;[^"]*height:auto', figure, re.I):
