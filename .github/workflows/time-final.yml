@@ -1,0 +1,111 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-time-1213-final]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "58e8810b4025b4913e19181f7e60fc0e1aeeac4b"
+          python - <<'PY'
+          from pathlib import Path
+          import json,hashlib
+          def edit(p,a,b):
+           f=Path(p)
+           h=f.read_text()
+           assert h.count(a)==1,(p,a)
+           f.write_text(h.replace(a,b))
+          p='tools/reading_stars.js'
+          edit(p,"(compact?'':'　<span style=\"white-space:nowrap\">約'+mins+'分</span>')","(compact?'　<span style=\"white-space:nowrap\">🕒 約'+mins+'分</span>':'')")
+          edit(p,'document.dispatchEvent',"function readingTime(){\n const heading=document.querySelector('h1')||document.querySelector('.pre-eyebrow,main h2');\n if(document.querySelector('[data-iwata-time]'))return;\n const root=document.querySelector('main,.charter-wrap,[role=\"main\"]')||document.body;\n const score=get(location.pathname);\n let minutes=score?.[5];\n if(!minutes){\n  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);\n  let count=0,node;\n  const skip='script,style,noscript,template,nav,footer,header.gh-site,.site-header,form,button,select,svg,rt,rp,[hidden],[aria-hidden=\"true\"],.article-policy,.im-react,.local-property-note,.iwata-ratings,.im-svg-transcripts';\n  while((node=walk.nextNode())){\n   const value=node.data.replace(/\\s+/g,'');\n   if(value&&!node.parentElement.closest(skip))count+=value.length;\n  }\n  minutes=Math.max(1,Math.ceil(count/500));\n }\n const clock=document.createElement('div');\n clock.dataset.iwataTime=String(minutes);\n clock.style.cssText='display:block;width:fit-content;max-width:100%;box-sizing:border-box;padding:3px 10px;margin:8px 0;border:1px solid #cadaD2;border-radius:16px;background:#f1f7f3;color:#214c41;font:normal 14px/1.6 sans-serif;letter-spacing:0;text-align:left;writing-mode:horizontal-tb';\n clock.title='毎分500字で計算。リンク先を読む時間は含みません。';\n clock.innerHTML='<span aria-hidden=\"true\">🕒</span> 読了時間の目安 <strong style=\"white-space:nowrap;font:inherit;font-weight:bold;color:inherit\">約'+minutes+'分</strong>';\n if(heading)heading.after(clock);else root.prepend(clock);\n}\nreadingTime();\ndocument.dispatchEvent")
+          p='partials/header.html'
+          lock=Path('scripts/pillar-lock.json')
+          d=json.loads(lock.read_text())
+          def sha():return hashlib.sha256(Path(p).read_text().encode()).hexdigest()
+          assert d['related'][p]==sha()
+          edit(p,'iwata-ratings.js?v=1213b','iwata-ratings.js?v=1213time')
+          d['related'][p]=sha()
+          lock.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))+'\n')
+          p='functions/_middleware.js'
+          edit(p,'  const siteFooter =', '''  // Legacy layouts have no shared header. Load the same reading aid once.
+            let hasRatings = false;
+            let hasTitle = false;
+            function legacyTime() {
+              if (hasRatings || !hasTitle) return "";
+              hasRatings = true;
+              return '<script defer src="/assets/js/iwata-ratings.js?v=1213time"></script>';
+            }
+            const siteFooter =''')
+          edit(p,'    .on("header.gh-site", {\n      element(el) {','''    .on('script[src^="/assets/js/iwata-ratings.js"]', { element() { hasRatings = true; } })
+              .on("h1", { element() { hasTitle = true; } })
+              .on("body", {
+                element(el) {
+                  el.onEndTag(end => {
+                    const aid = legacyTime();
+                    if (aid) end.before(aid, { html: true });
+                  });
+                },
+              })
+              .on("header.gh-site", {
+                element(el) {
+                  hasRatings = true;''')
+          edit(p,'el.setInnerContent(siteFooter,','el.setInnerContent(siteFooter + legacyTime(),')
+          PY
+          npm run build
+          npm run release:stamp
+          node --check assets/js/iwata-ratings.js
+          python scripts/pillar_guard.py
+          npm run search:test
+          npm run release:check
+          
+          git diff --stat
+          git diff --check -- tools/reading_stars.js functions/_middleware.js
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          f=[];m=[];old=[]
+          protected={e['path'] for e in json.load(open('data/release-guard.json'))['protected_urls']}
+          for p in Path('.').rglob('*.html'):
+           h=p.read_text(errors='ignore')
+           if p.parts[0]=='partials' or p.name.startswith('google') or re.search(r'<meta [^>]*http-equiv=["\x27]?refresh',h,re.I):continue
+           f.append(str(p))
+           if 'iwata-ratings.js' in h:old.append(str(p))
+           if not re.search(r'<header\b[^>]*\bgh-site\b',h) and 'iwata-ratings.js' not in h:m.append(str(p))
+           if '<h1' not in h:print('noh1',p)
+          Path('/tmp/iwata-pages.json').write_text(json.dumps(f))
+          assert all('<h1' in Path(p).read_text() for p in m)
+          assert all('im-foot' in Path(p).read_text() for p in protected.intersection(m))
+          print('PASS pages',len(f),'direct',len(old),'missing',len(m),m[:15])
+          PY
+          npm install --prefix /tmp/iwata-dom --ignore-scripts --no-audit --no-fund linkedom@0.18.12
+          node <<'JS'
+          const {parseHTML,NodeFilter}=require('/tmp/iwata-dom/node_modules/linkedom'),fs=require('fs');
+          const js=fs.readFileSync('assets/js/iwata-ratings.js','utf8');
+          const run=new Function('document','window','location','NodeFilter','Event',js);
+          const list=require('/tmp/iwata-pages.json');
+          for(const p of list){
+           const {document,Event}=parseHTML(fs.readFileSync(p,'utf8'));
+           const pathname='/'+p.replace(/index\.html$/,'').replace(/\.html$/,'');
+           const w={};run(document,w,{pathname,origin:'https://iwata-monogatari.net'},NodeFilter,Event);
+           const nodes=document.querySelectorAll('[data-iwata-time]');
+           if(nodes.length!==1||!(+nodes[0].dataset.iwataTime>0)||nodes[0].closest('[hidden],template'))throw Error(p);
+           if(['/', '/enshu/','/yomu/','/c019','/c034','/c001','/m015','/search/','/matsuri','/s011'].includes(pathname))console.log('PASS',pathname,nodes[0].textContent);
+          }
+          console.log('PASS DOM',list.length)
+          JS
+          npm run guard
+          git add search data/search data/release-guard.json
+          git add functions/_middleware.js partials/header.html scripts/pillar-lock.json tools/reading_stars.js assets/js/iwata-ratings.js
+          git diff --name-only | head -30
+          git diff --exit-code --quiet
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '全ページの見出し下と読み物一覧に読了時間の目安を表示'
+          echo candidate $(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/iwata-time-candidate-1213-final
