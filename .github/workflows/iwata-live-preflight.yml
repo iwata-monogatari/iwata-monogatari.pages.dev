@@ -1,0 +1,23 @@
+name: Iwata read-only live preflight
+on:
+  push:
+    branches:
+      - 'audit/iwata-live-20261213-1105'
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check the current main branch against production
+        env:
+          EXPECTED_MAIN: bbff63b1bb69e65396d8f29c471b170b4c51d7da
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          git clone --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
+          cd live
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
+          echo "source $EXPECTED_MAIN"
