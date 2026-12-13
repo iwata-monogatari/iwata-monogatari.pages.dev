@@ -138,3 +138,26 @@ main.dia-home {
 .dia-home .dia-form input,.dia-home .dia-actions button{font-size:max(16px,var(--pillar-text))}
 .dia-home .dia-links,.dia-reading article a,.dia-home .dia-note,.dia-home .sources p{font-size:var(--pillar-text)}
 .dia-home .dia-actions small,.dia-home .dia-links b,.dia-home .dia-kicker{font-size:calc(.85 * var(--pillar-text))}
+
+.dia-home .dia-play,.dia-home .dia-deck>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.35rem,1vw,.8rem)}
+.dia-home .dia-play{background:none;padding:0;margin:0}
+.dia-home .dia-play a,.dia-home .dia-deck a{display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;color:var(--ink);font-weight:700;line-height:1.55;min-width:0}
+.dia-home .dia-play a{padding:.5rem 0;border:1px solid #acc5b6;background:#e6efe5;border-radius:.75rem;font-size:clamp(.9rem,1.3vw,1rem)}
+.dia-home .dia-play span{font-size:1.4rem}
+.dia-home .dia-deck{min-width:0;text-align:center}
+.dia-home .dia-deck p{font:600 1.15rem/1.55 var(--title);margin:0 0 1rem;color:var(--ink)}
+.dia-home .dia-deck a{gap:.6rem;font:700 clamp(.95rem,1.5vw,1.2rem)/1.6 var(--title)}
+.dia-home .dia-deck img{display:block;width:100%;height:auto;box-shadow:0 5px 12px #18352f1c;border-radius:.5rem}
+.dia-home .dia-play a:hover,.dia-home .dia-deck a:hover{color:var(--accent);text-decoration:underline}
+.dia-home .p-archive{border-bottom:1px solid var(--rule);margin:0;padding:0}
+.dia-home .p-archive summary{padding:1rem .15rem;cursor:pointer;color:var(--leaf);font-weight:700;line-height:1.65}
+.dia-home .p-archive summary:focus-visible{outline:3px solid var(--accent)}
+.dia-home .p-archive :is(.dia-reading,.dia-guide,.sources,.notice){margin:.75rem 0 1.5rem}
+.dia-home .p-archive .iwata-photo{max-width:36rem;margin:1rem auto}
+.dia-home .p-archive img{display:block;width:100%;height:auto}
+@media(max-width:840px){
+.dia-home .academy-hero:has(.academy-home-hero-grid){padding:1rem 0 1.5rem}
+.dia-home .dia-deck{max-width:30rem;width:100%;margin:auto}
+.dia-home .dia-deck p{margin:0 0 .6rem}
+.dia-home .dia-form{margin-bottom:.75rem}
+}

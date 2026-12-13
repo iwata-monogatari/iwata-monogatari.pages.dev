@@ -74,6 +74,7 @@ class _Links(HTMLParser):
 
 def for_generator(html: str) -> str:
     """Remove only our additions before the shared head is copied to child pages."""
+    html = _unfold(html)
     if _ASSETS not in html:
         return html
     if html.count(_ASSETS) != 1 or html.count(_READING) != 1:
@@ -109,5 +110,50 @@ def transform(html: str) -> str:
     # navigation, metadata and common page shell byte for byte.
     result = (html[:copy.start()] + _OPENING + html[copy.end():metrics.start()]
               + html[metrics.end():menu.start()] + guide + html[menu.end():])
-    return (result.replace(start, '<main class="academy dia-home">', 1)
+    return _compact(result.replace(start, '<main class="academy dia-home">', 1)
             .replace("</head>", _ASSETS + "</head>", 1))
+
+_PLAY = """<nav class="dia-play" aria-label="遠州弁で遊ぶ"><a href="/enshu/practice/"><span aria-hidden="true">💡</span>クイズ</a><a href="/c006?view=karuta"><span aria-hidden="true">🎴</span>絵かるた</a><a href="/c008"><span aria-hidden="true">💬</span>文を変換</a></nav>"""
+_CARDS = '<div class="dia-deck"><p>絵札から意味を調べる</p><div>' + ''.join(
+    f'<a href="/c006#{key}"><img src="/assets/karuta/c006/{key}-300.webp" alt="" decoding="async"><span>{word}</span></a>'
+    for key,word in [('chatto','ちゃっと'),('dara','だら'),('kekkoi','けっこい')]
+) + '</div></div>'
+_FOLDS = {
+    'dia-reading':'📖 あんもう・けっこいを読み比べる',
+    'dia-guide':'📚 語別の解説・会話・講座',
+    'notice':'📝 例文と記録の読み方',
+    'sources':'🔎 出典と関連する読み物',
+}
+_PHOTO = r'<!-- academy-home-hero:photo -->.*?<!-- /academy-home-hero:photo -->'
+_SCHOOL = '<details class="p-archive"><summary>📷 旧見付学校の写真</summary>'
+_JUMP = _OPENING[_OPENING.index('<div class="dia-links"><b>読み比べる'):].split('\n')[0]
+
+def _compact(html):
+    photo = re.search(_PHOTO, html, re.S)
+    if not photo or html.count(_OPENING)!=1:
+        raise ValueError('Unexpected landing hero')
+    opening = _OPENING.split('<div class="dia-links">')[0] + _PLAY + '</div>'
+    result = html.replace(_OPENING,opening,1).replace(photo[0],_CARDS,1)
+    for cls,label in _FOLDS.items():
+        section = re.search(fr'<section class="{cls}".*?</section>',result,re.S)
+        if not section:
+            raise ValueError('Missing section: '+cls)
+        inner = (_JUMP if cls=='dia-reading' else '') + section[0]
+        result = result.replace(section[0],f'<details class="p-archive"><summary>{label}</summary>{inner}</details>',1)
+    image = photo[0].replace('loading="eager" fetchpriority="high"', 'loading="lazy"')
+    result = result.replace('<noscript>',_SCHOOL+image+'</details><noscript>',1)
+    if _Links(html).targets - _Links(result).targets or _SCHOOL not in result:
+        raise ValueError('Lost dialect link or school photo')
+    return result
+
+def _unfold(html):
+    # The academy builder has already replaced the hero at this point.
+    if _SCHOOL not in html:
+        return html
+    html = re.sub(re.escape(_SCHOOL)+_PHOTO+'</details>', '', html, count=1, flags=re.S)
+    for cls,label in _FOLDS.items():
+        head = f'<details class="p-archive"><summary>{label}</summary>' + (_JUMP if cls=='dia-reading' else '')
+        html,n = re.subn(re.escape(head)+fr'(<section class="{cls}".*?</section>)</details>',r'\1',html,count=1,flags=re.S)
+        if n!=1:
+            raise ValueError('Unexpected fold: '+cls)
+    return html
