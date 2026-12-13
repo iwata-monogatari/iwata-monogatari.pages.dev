@@ -1,0 +1,18 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-review]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "6c07939ab70fc88b2a82d9dd9ed70a93dd6b7468"
+          git ls-files | grep -Ei 'proof|fact.check|verification|review|audit|校閲|検証' | grep -vE 'images|assets|downloads' | head -60
