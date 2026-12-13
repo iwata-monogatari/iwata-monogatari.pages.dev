@@ -36,6 +36,10 @@ for url,p in rows.items():
     longest=max(map(len,para),default=len(text))
     kanji=round(100*len(re.findall(r'[一-龯々]',text))/max(1,len(text)))
     chars=len(re.sub(r'\s+','',full))
+    if not chars:
+        raise ValueError('Empty reading body: '+url)
+    if not ('gh-site' in raw or 'iwata-ratings.js' in raw or '<h1' in raw):
+        raise ValueError('No reading-time loader: '+url)
     stats[url]=[avg,longest,kanji,max(1,math.ceil(chars/500))]
 result={}
 for url,p in rows.items():
@@ -47,5 +51,9 @@ for url,p in rows.items():
     importance=min(5,1+int(n>=1)+int(n>=4)+int(n>=10)+int(places>=2)+2*lead)
     result[key(url)]=[ease,importance,avg,longest,kanji,mins,n,places,lead]
 assert len(result)==len(allowed)
+# Every published reading, including newly approved ones, needs a time estimate.
+for url in allowed:
+    if not isinstance(result[key(url)][5], int) or result[key(url)][5] < 1:
+        raise ValueError('Incorrect reading time: '+url)
 print('RATINGS',len(result),'readability',Counter(x[0] for x in result.values()),'importance',Counter(x[1] for x in result.values()),'missing headers',len(missing),missing[:12])
 Path('assets/js/iwata-ratings.js').write_text(read('tools/reading_stars.js').replace('/*SCORES*/{}',json.dumps(result,ensure_ascii=False,separators=(',',':'))),encoding='utf8')

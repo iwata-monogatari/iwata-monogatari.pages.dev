@@ -143,7 +143,7 @@ async function onRequestOriginal(context) {
   function legacyTime() {
     if (hasRatings || !hasTitle) return "";
     hasRatings = true;
-    return '<script defer src="/assets/js/iwata-ratings.js?v=1213time"></script>';
+    return '<script defer src="/assets/js/iwata-ratings.js?v=1213read"></script>';
   }
   const siteFooter = protectLinks(withCultureSites(footerHtml));
   return withHostGuard(new HTMLRewriter()

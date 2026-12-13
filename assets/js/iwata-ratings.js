@@ -30,25 +30,13 @@ if(get(here)){
 function readingTime(){
  const heading=document.querySelector('h1')||document.querySelector('.pre-eyebrow,main h2');
  if(document.querySelector('[data-iwata-time]'))return;
- const root=document.querySelector('main,.charter-wrap,[role="main"]')||document.body;
- const score=get(location.pathname);
- let minutes=score?.[5];
- if(!minutes){
-  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-  let count=0,node;
-  const skip='script,style,noscript,template,nav,footer,header.gh-site,.site-header,form,button,select,svg,rt,rp,[hidden],[aria-hidden="true"],.article-policy,.im-react,.local-property-note,.iwata-ratings,.im-svg-transcripts';
-  while((node=walk.nextNode())){
-   const value=node.data.replace(/\s+/g,'');
-   if(value&&!node.parentElement.closest(skip))count+=value.length;
-  }
-  minutes=Math.max(1,Math.ceil(count/500));
- }
+ const minutes=get(here)?.[5];
+ if(!Number.isInteger(minutes)||minutes<1)return;
  const clock=document.createElement('div');
  clock.dataset.iwataTime=String(minutes);
  clock.style.cssText='display:block;width:fit-content;max-width:100%;box-sizing:border-box;padding:3px 10px;margin:8px 0;border:1px solid #cadaD2;border-radius:16px;background:#f1f7f3;color:#214c41;font:normal 14px/1.6 sans-serif;letter-spacing:0;text-align:left;writing-mode:horizontal-tb';
  clock.title='毎分500字で計算。リンク先を読む時間は含みません。';
  clock.innerHTML='<span aria-hidden="true">🕒</span> 読了時間の目安 <strong style="white-space:nowrap;font:inherit;font-weight:bold;color:inherit">約'+minutes+'分</strong>';
- if(['/c034','/yomu','/search','/blog','/updates','/c019'].includes(here))clock.append('（このページ全体）');
  if(heading)heading.after(clock);else root.prepend(clock);
 }
 readingTime();
