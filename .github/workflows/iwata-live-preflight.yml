@@ -36,31 +36,14 @@ jobs:
           PY
 
           python - <<'PY'
-          import json,re,collections,html
+          import re,json,html
           from pathlib import Path
-          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',Path('yomu/index.html').read_text())[1])
-          docs={};titles={};paras=collections.defaultdict(set);cand=[]
-          def plain(s):return re.sub(r'\s+','',html.unescape(re.sub(r'<[^>]*>','',s)))
+          ids=json.loads(re.search('id="read-allow">(.*?)</script>',Path('yomu/index.html').read_text())[1])
           for u in ids:
-              f=Path(u[1:]+('index.html' if u.endswith('/') else '.html'))
-              h=f.read_text()
-              if '<title>' in h:
-                  title=plain(h.split('<title>')[1].split('</title>')[0]).split('｜磐田物語')[0]
-                  titles.setdefault(title,[]).append(u)
-              b=re.sub(r'<(script|style|footer|nav|aside|header|figure)\b.*?</\1>','',h,flags=re.S|re.I)
-              lines=[plain(x) for x in re.findall(r'<p\b[^>]*>(.*?)</p>',b,re.S)]
-              docs[u]=sum(len(x) for x in lines)
-              for l in set(lines):
-                  if len(l)>55:paras[l].add(u)
-              q=re.findall(r'(?:「[^「」]{10,245}」.{0,29}(?:談|証言|口述|回想|語[るっ]|聞き取り|古老|さん|歳|住民|氏)|(?:古老|住民|高齢者|長老|さんは|氏は).{0,15}「[^「」]{10,210}」)',plain(b))
-              if q:cand.append((u,len(q),q[0][-75:]))
-          pairs=collections.Counter()
-          for l,pages in paras.items():
-              if len(pages)==2:pairs[tuple(sorted(pages))]+=len(l)
-          print('CHECKED',len(ids),'QUOTES',len(cand))
-          for u,n,t in cand:print('QROW',u,n,t)
-          for t,p in titles.items():
-              if len(p)>1:print('DUPT',p,t[:34])
-          for pair,n in sorted(pairs.items(),key=lambda t:-t[1]/max(1,min(docs[u] for u in t[0])))[:20]:print('PAIR',*pair,n,*[docs[u] for u in pair])
+              h=Path(u[1:]+('index.html' if u.endswith('/') else '.html')).read_text()
+              lines=re.findall(r'<div class="pull">([\s\S]*?)</div>',h)
+              lines=[re.sub(r'<.*?>','',x).strip() for x in lines]
+              if lines: print('PULL',u,len(lines),lines[0][-46:])
+              if '・談' in h or '米1斗4升' in h or '貫光寺' in h or '元清満寺' in h or '遠江寺桜井荘' in h:print('BAD',u,[(k,h.count(k)) for k in ('・談','米1斗4升','貫光寺','元清満寺','遠江寺桜井荘') if k in h])
           
           PY
