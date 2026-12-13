@@ -1,0 +1,223 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-proof-1213-h']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: 1b5355f7c806248baae577e73ee66e3e70625a5e
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import json,re,hashlib
+          def read(p):return Path(p).read_text(encoding='utf-8')
+          def save(p,s):Path(p).write_text(s,encoding='utf-8')
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def change(p,s):
+            for group in reg.values():
+              if p in group:
+                assert sha(read(p))==group[p],p
+                group[p]=sha(s)
+            save(p,s)
+
+          def para(h,start,new):
+              out,n=re.subn('<p>'+re.escape(start)+r'.*?</p>',lambda m:'<p>'+new+'</p>',h,count=1)
+              assert n,start
+              return out
+          def finish(id,h):
+              p=id+'.html'
+              assert h!=read(p),p
+              h=re.sub(r'("dateModified":\s*")[0-9-]+',r'\g<1>2026-12-13',h)
+              change(p,h)
+          for id,who in [('u010','郷土史研究家'),('u011','町内会役員'),('u017','元田原村役場関係者')]:
+              h=read(id+'.html')
+              h,n=re.subn(r'<div class="pull">\s*<p>「[^」]+」（'+who+r'・談）</p>\s*</div>','<p data-nosnippet style="font-size:.88em"><strong>2026年12月13日 訂正</strong>　'+who+'の談話として載せていた一節は、聞き取りの記録や掲載元を確認できなかったため、取り下げました。</p>',h)
+              assert n==1
+              finish(id,h)
+          h=read('m178.html')
+          h=re.sub('<p class="lead">.*?</p>','<p class="lead">将軍が見付宿で昼休みをとると、一人いくらかかったのか。天竜川に一時だけ架けた橋の上には、何を敷いたのか。『東海道遠州見付宿』第七章が紹介する水野家の日記や、問屋名主の御用留を手がかりに、街道で人を迎えた日の様子をたどる。</p>',h,count=1)
+          h=h.replace('帰路は海路が選ばれ、同じ上洛でも見付を通る負担は往復で違った。','帰りに海路をとったのは将軍で、供の多くは陸路を戻った。').replace('往路は見付昼休。帰路は海路','往路は見付で昼休み。帰路は将軍が海路、供の多くは陸路').replace('海路利用が負担経路を変える','将軍は海路。陸路の供は大井川の川留めで見付に十日余り滞在')
+          h=para(h,'<strong>宿泊費と米相場。','''<strong>昼休みの代金と米相場。</strong>　文久3年の往路、見付での昼休みは一人112文。帰りに東海道を通った供の人々の中食は、一人前64文だった。香の物に、白砂糖をかけた梅干しも出た。</p>
+          <p>そのころ、見付宿で金1両を銭に換えると6貫500文。米なら約<strong>4斗2升</strong>が買えた。『東海道遠州見付宿』238頁の末尾から239頁の冒頭へ、ページをまたいで続く記述である。''')
+          h=para(h,'<strong>舟橋普請と村々の徴発。','''<strong>天竜川に漁船78艘を並べる。</strong>　明治天皇の東幸に備え、海辺の村々から漁船を集めた。舟を縄などでつなぎ、橋の上には米の俵を敷いて、その上に川原の砂を載せた。『東海道遠州見付宿』248〜249頁が水野日記から紹介する舟橋の造り方である。''')
+          h=para(h,'舟橋の規模や徴発品','天皇が通ったあとには旅人も渡れたが、二日目にはもう舟橋を取り外した。ふだんの渡河については<a href="/m157">天竜川への継立</a>に詳しい。')
+          h=para(h,'<strong>海路を選ぶと','<strong>船で行く将軍、街道を行く供。</strong>　元治元年の二度目の上洛で、家茂は行きも帰りも船を使った。一方、供の人々は東海道を進んだ。六月には大井川が川留めになり、見付で十日余り足止めされた。将軍一人の旅程を見ていると、宿に残った人々の十日間が抜け落ちてしまう。')
+          h=h.replace('<time datetime="2026-08-12">','<span data-nosnippet>2026年12月13日　238〜239頁の米相場と供の通行、248〜249頁の舟橋の材料を訂正。</span></li><li><time datetime="2026-08-12">',1)
+          finish('m178',h)
+          h=read('m179.html')
+          h=para(h,'同書252頁は、明治2年','明治2年（1869年）7月、中泉役所が見付宿の取締係役に申し渡したのは二つのことだった。駅逓の仕事に専念すること。村方に出向く役人の供をする場合も御伝馬所の用務として扱うこと。二人はこのときすでに取締係役を務めていた（『東海道遠州見付宿』252〜253頁）。')
+          h=para(h,'<strong>旅費帳が示す制度の実際。','''<strong>日坂で買ったあめ。</strong>　上村清兵衛の出府小遣帳をたどると、帰り道の支払いに日坂のあめ、まんじゅう、茶代が出てくる。従者の岩吉に払った雇代は1両。見付と江戸を往復したのは慶応4年正月9日から24日まで。伝馬の改革法が示される同年12月より前の旅である（同書257〜263頁）。''')
+          h=para(h,'表に並ぶ宿名と支払項目','''<strong>紀州から見付へ、人馬を送ったのか。</strong>　同書256〜257頁には、紀州の96か村を見付宿の助郷に指定する命令が出てくる。遠く離れた紀州から人や馬を連れてくる代わりに、村々は伝馬の費用を負担したと同書は説明する。''')
+          h=para(h,'同書257頁は、16日間','''<strong>二つの旅を年代順に並べる。</strong>　翌年には別の記録が残る。『水野日記』に出てくる旅の目的は、東京で薬種を仕入れることだった。</p>
+          <div class="tablewrap"><table class="kx"><caption>『東海道遠州見付宿』257〜264頁に載る旅費</caption><thead><tr><th>記録</th><th>時期</th><th>日数・費用</th></tr></thead><tbody><tr><th>上村清兵衛の出府小遣帳</th><td>慶応4年正月</td><td>16日間・21両</td></tr><tr><th>水野日記</th><td>明治2年3月下旬〜4月</td><td>19日間・15両</td></tr></tbody></table></div>
+          <p>同書では上村の旅を三人連れと推定している。どちらも旅全体の金額で、旅の目的や同行者の条件が違う。この差額だけで改革後に旅費が下がったとは言えない。''')
+          h=para(h,'<strong>法令・任命書・旅行帳','<strong>旅の記録と役所の記録。</strong>　中泉役所の申し渡しを読むと役人の仕事が分かる。小遣帳を開けば、道中で雇った人の名前や駄賃が分かる。一方、266頁に出てくるのは御伝馬屋敷の年貢である。旧稿ではこの頁を旅費と助郷の根拠に挙げていたため、2026年12月13日に訂正した。')
+          h=h.replace('改革法の原文、任命書','改革法の原文、中泉役所の申渡書').replace('御一新後の旅費記録','改革前後の旅費記録')
+          finish('m179',h)
+
+          book='熊切正次『磐田ことはじめ 第一編 町内の風土記』1995年'
+          h=read('s011.html')
+          figs=re.findall(r'<figure\b.*?</figure>',h,re.S)
+          assert len(figs)==3
+          h=h[:h.index('<p class="lead">')]+'''<p class="lead">長野村をつくった十の村の名を、順に読んでみてください。小島、真光寺、野箱、白拍子……。最後の鮫島まで読んでも、「長野」という村は出てきません。では、この名はどこから来たのでしょう。</p>
+          '''+figs[0]+'''
+          <p><strong>十か村の名が、そのまま大字に。</strong>　明治22年（1889年）、十か村が合併して長野村が生まれました。熊切正次『磐田ことはじめ』の第十四章「長野地区」は、合併前の村の名から書き始めています。役場が置かれたのは小島でした。</p>
+          <div class="tablewrap"><table><caption>224頁上段に登場する順に、村名と大字を対照</caption><thead><tr><th>合併前</th><th>長野村の大字</th><th>名前をたどる</th></tr></thead><tbody>
+          <tr><td>小島村</td><td>小島</td><td><a href="/s006">村役場のあった小島と鮫島</a></td></tr>
+          <tr><td>真光寺村</td><td>真光寺</td><td>寺の名を伝える話（243頁）</td></tr>
+          <tr><td>野箱村</td><td>野箱</td><td><a href="/s007">「箱」をめぐる二つの話</a></td></tr>
+          <tr><td>白拍子村</td><td>白拍子</td><td><a href="/s007">京へ上った女性の伝承</a></td></tr>
+          <tr><td>草崎村</td><td>草崎</td><td rowspan="2"><a href="/s030">草崎と前野の記録</a></td></tr>
+          <tr><td>前野村</td><td>前野</td></tr>
+          <tr><td>新島村</td><td>新島</td><td><a href="/s009">新居と倉島から一字ずつ</a></td></tr>
+          <tr><td>長須賀村</td><td>長須賀</td><td><a href="/s034">池田庄の文書と村名</a></td></tr>
+          <tr><td>刑部島村</td><td>刑部島</td><td><a href="/s010">土地を開いた人の名という説</a></td></tr>
+          <tr><td>鮫島村</td><td>鮫島</td><td><a href="/s006">海に面した村の漁業</a></td></tr>
+          </tbody></table></div>
+          <p><strong>「長野」はどこから。</strong>　熊切は、村名を『和名抄』に載る「長野郷」にちなんだものと説明しています。古い郷の名を、新しい村の名前に選んだという説です。合併のときに村名を決めた会議の記録や、当時の告示は未確認です。</p>
+          <p>十の名の中には、さらに古い村の名が隠れています。たとえば新島。241頁を開くと、明治9年（1876年）に新居村と倉島村が合併したとあります。新居の「新」と倉島の「島」を合わせた新島村が、十三年後には長野村の一つの大字になったのです。</p>
+          <p>では二番目の真光寺はどうでしょう。243頁下段には、かつてここにあった寺の名前が村の名になったという話が載っています。村名の一覧で「真光寺」と読めることと、寺が先にあったという伝承は、別々に記されています。</p>
+          '''+figs[1]+'''
+          <p><strong>田畑の作物と、鮫島の漁船。</strong>　224頁の下段に目を移すと、村の様子が変わって見えます。海抜は2.5〜5メートル。平らな土地で作られたものとして、米、麦、菜種、蕎麦、葉煙草、粟、大豆、小豆が並びます。養蚕の記述もあります。</p>
+          <p>その先には、漁業を専業とした家が10戸、ほかの仕事と掛け持ちした家が99戸、漁船は24艘という数字が出てきます。いずれも海辺の鮫島の記録です。何年の調査かはこの箇所には書かれていません。</p>
+          <p>昭和20年代からは、日照時間の長さを生かして温室園芸が盛んになったと熊切は記しています。長野村が磐田市へ編入されたのは、その後の昭和30年（1955年）4月です。</p>
+          <details><summary>📊 昭和30年の村と、平成元年の九自治会</summary>
+          <p>同じ224頁には、昭和30年と翌年の世帯数や人口、それに平成に入ってからの数字が載っています。まずは本の記載どおり、年ごとに並べてみます。</p>
+          <div class="tablewrap"><table><caption>『磐田ことはじめ』224頁下段</caption><thead><tr><th>年</th><th>世帯数</th><th>人口</th></tr></thead><tbody><tr><td>昭和30年</td><td>566</td><td>3,375人</td></tr><tr><td>昭和31年</td><td>568</td><td>3,294人</td></tr><tr><td>平成元年</td><td>1,875</td><td>7,322人</td></tr><tr><td>平成7年</td><td>1,983</td><td>7,291人</td></tr></tbody></table></div>
+          <p>平成元年の欄には、鮫島・小島・野箱・白拍子・草崎・前野・新島・長須賀・刑部島という九つの自治会が挙がっています。冒頭の十か村と比べると、真光寺の名が見当たりません。</p><p>村と自治会では数え方が違います。名が挙がっていないことだけで、真光寺の住民が集計に含まれていないとは言えません。昭和と平成で調査の範囲が同じかどうかも、この一覧だけでは分かりません。</p></details>
+          <details><summary>🗺️ 村名から、田畑の名を探すには</summary><p>たとえば「長野村大字前野」とあれば、長野が村、前野がその中の大字です。さらに細かい土地の呼び名を探すときは、<a href="/u056">長野地区の小字資料</a>で前野の項を開きます。水田と水路の様子は<a href="/s016">長野地区総論</a>で紹介しています。</p>'''+figs[2]+'''</details>
+          <section class="refs"><p><strong>出典と確認範囲</strong></p><ul><li>熊切正次『磐田ことはじめ 第一編 町内の風土記』著者発行、1995年8月25日。第十四章「長野地区」224頁上段の沿革と村名、同頁下段の地形・産業・人口。新島は241頁、真光寺は243頁下段。</li><li>『和名抄』の郷名は熊切の記述によります。古代の郷の範囲と明治の長野村の境界が重なるかは未確認です。</li></ul></section>
+          <p class="history" data-nosnippet><strong>更新履歴</strong>　2026年8月19日改稿。12月13日、224頁を照合し、村名を真光寺、海抜の下限を2.5メートル、作物名を蕎麦に訂正。地区総論と重なる村名の説明をここにまとめました。</p>'''+h[h.index('</main>'):]
+          finish('s011',h.replace('更新 2026年8月19日','更新 2026年12月13日'))
+          h=read('s016.html')
+          h=para(h,'長野という地名から','長野は、明治22年に小島や前野など十か村が合併したときの村名である。<a href="/s011">十か村と大字の対照表、村名と「長野郷」の関係</a>は「長野村」にまとめた。ここでは、そのうちの小島、前野、鮫島、白拍子を手がかりに、水田の中の集落を見ていこう。')
+          h=para(h,'長野地区には、長野のほかに','小島・前野・鮫島・白拍子は、いずれも合併前の村名を受け継いだ大字である。熊切正次『磐田ことはじめ』224頁上段の一覧に四つの名が並ぶ。さらに細かい土地の名を知りたいときは、<a href="/u056">長野地区の小字資料</a>で大字ごとに調べられる。')
+          h=para(h,'「白拍子（しらびょうし）」','「白拍子」の名について、熊切は同書236頁で、土地の女性が京に上って白拍子になったという話を紹介している。地形からは読み取れない地名の伝承である。ほかの説と、傾城塚や石塔にまつわる話は<a href="/s007">「野箱・白拍子」</a>にまとめた。')
+          h=h.replace('長野・小島・前野・鮫島・白拍子','小島・前野・鮫島・白拍子')
+          a=h.index('<caption>長野地区に関わる主な地名')
+          b=h.index('</table>',a)
+          h=h[:a]+'''<caption>大字の名前から記録を探す</caption><thead><tr><th>大字</th><th>調べる手がかり</th></tr></thead><tbody>
+          <tr><td>小島</td><td><a href="/s011">長野村の役場と旧村の名</a></td></tr>
+          <tr><td>前野</td><td><a href="/s030">草崎・前野の町内記録</a></td></tr>
+          <tr><td>鮫島</td><td><a href="/s006">漁業と寺社</a></td></tr>
+          <tr><td>白拍子</td><td><a href="/s007">地名の伝承と傾城塚</a></td></tr>
+          </tbody>'''+h[b:]
+          h=h.replace('地名は、その土地が「何であったか」を覚えている。たとえ田が一面に均されても、「島」や「野」という小さな呼び名のなかに、かつての高みと低み、水と暮らしの記憶が折りたたまれている。','たとえば「新島」は、新居と倉島から一字ずつ取った名だと同書241頁にある。「島」の一字だけで、かつて水に囲まれていたかどうかを判断するのは難しい。下図は地形から考えられる仮説を示したものである。')
+          finish('s016',h)
+          h=read('u056.html').replace('長野地区は明治二十二年、長野村、小島、真光寺、野箱、白拍子、草崎、前野、新島、長須賀、刑部島、鮫島などが合併して成立したと地域資料は記す。','明治22年（1889年）に十か村が合併し、長野村ができた。『磐田ことはじめ』224頁上段によると、合併前の村の名を大字が受け継いだ。<a href="/s011">十か村の一覧と村役場の所在</a>を参照。')
+          finish('u056',h)
+
+          for id,lead,history in [
+          ('s007','野箱の「箱」は、能箱なのか、骨箱なのか。『磐田ことはじめ』には、同じ一字をめぐる二つの話が載っています。近くの白拍子にも、京へ上った女性の話が伝わります。','野箱の「能箱」の読みと、白拍子の伝承で女性が京へ向かったことを訂正。'),
+          ('s010','刑部島の「刑部」は、人の名前だったのでしょうか。『磐田ことはじめ』の刑部島の項を開くと、村名の由来に続いて、松尾神社や二つの寺の記録が載っています。','開発者の名にちなむ説の出典を明示し、244頁下段の寺名を元清凉寺に訂正。')]:
+              h=read(id+'.html')
+              h=re.sub('<p class="lead">.*?</p>','<p class="lead">'+lead+'</p>',h,count=1)
+              if id=='s007':
+                  h=para(h,'地域資料は野箱を','''<strong>能箱と骨箱。</strong>　熊切正次『磐田ことはじめ』232頁の上段には、古老の説として「能箱」が転じて野箱になったという話がある。</p><p>同じ頁の下段には、もう一つの箱が登場する。千手の遺骨を納めた骨箱を従者が運び、この地に埋めたという話だ。二つの説に共通するのは「箱」の一字。箱に何を入れたかも、地名に結びつくいきさつも違う。どちらも、名が付いた当時の記録で確かめられたものではない。''')
+                  h=para(h,'白拍子の項は','''<strong>京に上ったのは誰か。</strong>　熊切が236頁下段で『遠江国風土記伝』から紹介するのは、この土地の女性が京に上り、白拍子になったという話である。旧稿では女性の移動の向きを取り違えていた。</p><p>一方、『遠淡海地志』に関わる説明には井場橋や蓮華坊が登場する。千手前がこの地に住んだという説もある。京に上った女性と千手前を同じ人物とする根拠は、これらの話からは得られない。二つの地誌については熊切の紹介により、各原本の本文は未照合である。''')
+              else:
+                  h=para(h,'地域資料は刑部島を','''熊切正次『磐田ことはじめ』244頁上段には、旧豊田郡刑部島村の名が出てくる。熊切は、刑部と名乗った開発者にちなんだのではないかと推測している。誰がいつ土地を開いたかを伝える証文や、その人の名を記した史料は、ここには示されていない。''')
+                  h=para(h,'資料は戸数・人口、松尾神社','''<strong>松尾神社と二つの寺。</strong>　244頁の下段には「松尾神社」「元法栄寺」「元清凉寺」の三つの見出しが並ぶ。松尾神社は旧村社で、祭神は大山咋命。創立の年は不詳とある。</p><p>元法栄寺には寛文2年（1662年）開創という年がある。山号は霊光山、宗派は曹洞宗で、正医寺の末寺と記されている。本尊は釈迦牟尼如来。もう一つの元清凉寺の山号は松尾山で、こちらには『遠淡海地志』の歌が紹介されている。寛文2年という年を、隣に記された寺や神社の創立年に当てはめることはできない。''')
+                  h=para(h,'刑部島の町内史は','町の名が見える別の箇所もある。224頁上段には、明治22年に合併した<a href="/s011">十か村</a>のうち、長須賀と鮫島の間に刑部島が挙がっている。村の名が合併後も大字に残ったことが、この一覧から分かる。')
+                  h=para(h,'地域資料は寺社だけでなく','次の245頁上段には、磐南クリーンセンターと刑部島老人憩の家が載る。同じ「刑部島」の項でも、ここで紹介されているのは熊切の本が出た1995年当時の施設だ。現在の開設状況はこの紙面からは分からない。')
+                  h=h.replace('元清満寺','元清凉寺')
+              h=re.sub('<div class="tablewrap"><table><thead><tr><th>段階.*?</table></div>','',h,count=1)
+              h=re.sub('<h2>(.*?)</h2>',r'<p><strong>\1</strong></p>',h)
+              h=re.sub('<p>地域資料の確認範囲は.*?(?=<figure|<p><strong>|<section class="refs")','',h,count=1,flags=re.S)
+              h=h.replace('更新 2026年8月19日','更新 2026年12月13日').replace('本文中の関連ページ：<li>','関連記事<ul><li>').replace('</li></li><li>原告示','</li></ul></li><li>原告示').replace('地域資料に基づいて本文と図表を全面改稿。','2026年12月13日　'+history)
+              pos=h.index('<p>現在の大字名としての')
+              end=h.index('<figure',pos)
+              assert '<a ' not in h[pos:end]
+              h=h[:pos]+h[end:]
+              pos=h.rindex('<p>',0,h.index('について本稿が直接確認したのは'))
+              end=h.index('<section class="refs"',pos)
+              if id=='s010':
+                  summary="""<details><summary>📖 寺の名の「元」と、記録の年代</summary>
+          <p>元法栄寺と元清凉寺の項を探すときは、名前の前にある「元」も手がかりになる。熊切は二つの寺をいずれも「元」を付けて載せている。これだけでは、どの年にどういう事情で姿を変えたのかまでは分からない。</p>
+          <p>法栄寺には開創の年、清凉寺には歌、松尾神社には祭神の名と、それぞれ違う記録が残る。村の始まりを知りたいとき、ここで年が分かる最も古い出来事をそのまま村の成立年とはできない。寛文2年はあくまで法栄寺の開創を伝える年である。</p>
+          <p>村名を探す手がかりは、同じ本の少し前にもある。224頁にあるのは合併の時点での名前、244頁にあるのはその名前の由来についての著者の見方だ。二つを読み合わせると、地名が記録に残ることと、由来が分かることの違いが見えてくる。</p></details>"""
+              else:
+                  summary="""<details><summary>📖 伝承が載る場所を確かめる</summary><p>野箱の名をたどるときは、232頁の上段と下段を続けて読む。能箱の話のすぐそばに骨箱の話も載る。白拍子の由来は236頁下段。ここでは、紹介される地誌の名が変わるところで、別の話に移る。</p><p>村としての記録を探すなら、同じ本の224頁上段に戻る。明治22年に長野村をつくった十か村の中に、野箱と白拍子の名が続けて載っている。二つの地名がこの時点で使われていたことは、伝承の真偽とは切り離して確かめられる。</p></details>"""
+              h=h[:pos]+summary+h[end:]
+              finish(id,h)
+          h=read('s023.html')
+          h=para(h,'<strong>天竜地区 ── 河道が動かした村の記憶。','''<strong>川沿いの地名と人名。</strong>　「島」の付く地名には、土地を開いた人の名にちなむという説もある。『磐田ことはじめ』244頁で熊切が挙げているのが、<a href="/s010">刑部島</a>だ。刑部と名乗った人がいたのではないか、という推測である。開発者の実名や時期は分かっていない。''')
+          h=para(h,'長野村をつくった村の名を','小島に役場を置いた長野村は、明治22年に十か村が合併してできた。<a href="/s011">合併前の村名と大字の対照表</a>には、十の村から受け継いだ地名が並ぶ。')
+          finish('s023',h)
+          repls={'長野・小島・前野・鮫島・白拍子':'小島・前野・鮫島・白拍子','御一新後の旅費記録':'改革前後の旅費記録'}
+          for id,desc in [('s011','長野村をつくった十か村の一覧。真光寺や新島の名の由来、小島の役場、鮫島の漁船、九自治会の人口を『磐田ことはじめ』224頁からたどります。'),('s010','刑部島の名は人の名から来たのか。『磐田ことはじめ』244頁の地名説と、松尾神社・元法栄寺・元清凉寺の記録を読みます。'),('s007','野箱の「箱」をめぐる能箱と骨箱の二説、白拍子から京へ上った女性の伝承を、千手供養塔と傾城塚の記録とともにたどります。')]:
+              old=re.search('<meta name="description" content="([^"]+)',read(id+'.html'))[1]
+              repls[old]=desc
+              repls[old[:35]+'…']=desc[:35]+'…'
+          for p in ['s011.html','s007.html','s010.html','data/pages.json','data/new-articles.json','01005-nanbu.html','s016.html','s023.html','u056.html','m179.html','01001-mitsuke.html']:
+              h=read(p)
+              for old,new in repls.items():h=h.replace(old,new)
+              if p=='data/pages.json':
+                  h=re.sub(r'("url": "(?:s007|s010|s011|s016|s023|u056|m178|m179|u010|u011|u017)\.html"[^{}]*?"updated_at": )"[^"]*"',r'\g<1>"2026-12-13"',h)
+              if h!=read(p):change(p,h)
+          save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+
+          PY
+          node --check assets/pillars/catalogue.js
+          node --check yomu/browse.js
+          npm run build
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          npm run search:test
+          git add -A
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess,json,re
+          from pathlib import Path
+          s=Path('yomu/index.html').read_text()
+          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          assert len(ids)==len(set(ids)) and len(ids)>400
+          m=json.loads(Path('data/search/manifest.json').read_text())
+          db=json.loads(Path(m['metadata'][1:]).read_text())
+          assert not set(ids)-{r['url'] for r in db['records']}
+          assert s.count('data-first=')==9
+          for p in ('index.html','c034.html','yomu/index.html'):
+              assert '掲載記事を再検証' in Path(p).read_text()
+          assert 'dia-deck' in Path('enshu/index.html').read_text()
+          print('YOMU',len(ids))
+          PY
+          python - <<'PY'
+          from pathlib import Path
+          for id,yes,no in [('s011','真光寺','貫光寺'),('s010','元清凉寺','元清満寺'),('s007','能箱','京都から来た白拍子'),('s016','合併前の村名','旧集落・小字とみられる'),('u056','十か村','長野村、小島'),('s023','刑部と名乗った','刑部部'),('m178','4斗2升','1斗4升'),('m179','紀州の96か村','新たな役へ任命'),('u010','聞き取りの記録','・談'),('u011','聞き取りの記録','・談'),('u017','聞き取りの記録','・談')]:
+              h=Path(id+'.html').read_text();assert yes in h and no not in h,id
+          PY
+
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '見付宿と長野地区の誤読を訂正し、地名説を整理、出典未確認の談話を撤回'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-proof-1213-h
+          echo "candidate $(git rev-parse HEAD)"
