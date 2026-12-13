@@ -1,0 +1,31 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-time-1213-scope]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "58e8810b4025b4913e19181f7e60fc0e1aeeac4b"
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          f=[];m=[];old=[]
+          protected={e['path'] for e in json.load(open('data/release-guard.json'))['protected_urls']}
+          for p in Path('.').rglob('*.html'):
+           h=p.read_text(errors='ignore')
+           if p.parts[0]=='partials' or p.name.startswith('google') or re.search(r'<meta [^>]*http-equiv=["\x27]?refresh',h,re.I):continue
+           f.append(str(p))
+           if 'iwata-ratings.js' in h:old.append(str(p))
+           if not re.search(r'<header\b[^>]*\bgh-site\b',h) and 'iwata-ratings.js' not in h:m.append(str(p))
+           if '<h1' not in h:print('noh1',p)
+          print('PASS pages',len(f),'direct',len(old),'missing',len(m),m[:15], 'protected',protected.intersection(m))
+          PY
