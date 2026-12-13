@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: bbff63b1bb69e65396d8f29c471b170b4c51d7da
+          EXPECTED_MAIN: fe2dd024285902cf8dc780df5b7976bde1c11bd5
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -24,3 +24,12 @@ jobs:
           npm run check-live-sync
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
           echo "source $EXPECTED_MAIN"
+          python scripts/pillar_guard.py
+          python - <<'PY'
+          import urllib.request as u
+          for path,words in [('/', ['遠州弁','佐口行正コレクション','磐田を読む']),('/enshu/', ['遠州弁']),('/c019',['佐口行正コレクション']),('/yomu/', ['磐田を読む']),('/updates',['相給村','金子幾平'])]:
+              with u.urlopen('https://iwata-monogatari.net'+path,timeout=30) as f:
+                  page=f.read().decode('utf8')
+                  print(path, f.status, [(w,page.count(w)) for w in words],page.partition('<title>')[2].partition('</title>')[0][:120])
+                  assert all(w in page for w in words)
+          PY
