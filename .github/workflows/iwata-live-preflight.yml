@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: c25eed0f7268a6265a70b1ddbf129d72eeb89767
+          EXPECTED_MAIN: 53437c266ded829b9434c2e1059df2f0e618f872
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -123,6 +123,23 @@ jobs:
           assert len(items)==len(targets),len(items)
           errors+=batch(items)
           if errors:sys.exit(1)
+          PY
+          python - <<'PY'
+          import urllib.request,urllib.error,time,json,sys
+          sys.path.insert(0,'scripts')
+          from release_guard import fetch_live_text
+          for path in ['docs/reading-review-claims-20261213.json','docs/reading-review-20261213.md','research/T044.md','work/bunkazai-157/master-list.md','data/enshu-photo-plan.json','scripts/pillar-lock.json','pages-ledger.md']:
+              try:
+                  res=urllib.request.urlopen('https://iwata-monogatari.net/'+path+'?v='+str(time.time_ns()))
+              except urllib.error.HTTPError as e:
+                  assert e.code==404 and not e.read() and 'no-store' in e.headers.get('Cache-Control',''), (path,e.code)
+              else:
+                  raise AssertionError('Unexpected public editorial response '+str(res.status))
+          print('PASS editorial exclusions 7')
+          for path,values in {'s002':['法印村','千手寺'],'s003':['元法林庵','二石','六斗','一〇石余'],'c103':['1926年','1927年','1930年','回想'],'c072':['中泉郷','1334年','古代'],'updates':['相給村','金子幾平']}.items():
+              body=fetch_live_text('/'+path,str(time.time_ns()))
+              assert all(k in body for k in values), (path,[k for k in values if k not in body])
+              print('PASS public',path)
           PY
           npm install --prefix /tmp/iwata-browser --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           node <<'JS'
