@@ -1,0 +1,126 @@
+/* c019 — the original common header and footer are outside the catalogue. */
+main, #lb {
+  --kinari: #f8f6f0;
+  --paper: #fffefb;
+  --cha: #105d53;
+  --brown-deep: #18352f;
+  --sumi: #18352f;
+  --usuzumi: #485e56;
+  --matsu: #105d53;
+  --waku: #d4d8cf;
+  --rust: #a8442f;
+  color: var(--sumi);
+}
+body { background: #f8f6f0; }
+main .hero { margin: .8rem 0; }
+main .hero h1 { font-size: clamp(1.38rem, 3.1vw, 2.15rem); margin: .15em 0; }
+main .eyebrow { font-size: .74rem; color: var(--rust); }
+main .permit {
+  border: 0; border-left: 3px solid var(--rust); border-radius: 0;
+  background: transparent; padding: 0 .85rem; color: var(--usuzumi);
+  margin: 0; font-size: .875rem; line-height: 1.65;
+}
+.cat-about summary {
+  color: var(--cha); font-weight: 700; cursor: pointer;
+  font-size: .925rem; padding: .56rem 0; width: fit-content;
+}
+.cat-about .lead, main .sourcebox {
+  color: var(--sumi); background: var(--paper); padding: 1rem;
+  border: 0; margin-bottom: .75rem;
+}
+.cat-about .disclaimer { font-size: .96rem; margin-bottom: 1em; }
+#catalogue {
+  position: static; border-top: 1px solid var(--matsu); border-bottom: 1px solid var(--waku);
+  margin: .2rem 0 1rem; padding: .8rem 0 .6rem; background: transparent;
+}
+#catalogue [hidden], .catalog-anchor-targets, #lb [hidden] { display: none; }
+#catalogue .cat-fields, #catalogue .subtabs:not([hidden]) {
+  display: grid; align-items: end; gap: .65rem 1rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(13rem, 1fr) auto;
+}
+#catalogue .subtabs:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+#catalogue .search-wrap { max-width: none; margin: 0; }
+#catalogue label { min-width: 0; font-size: .91rem; font-weight: 700; display: block; }
+#catalogue input, #catalogue select, #catReset {
+  font: inherit; font-size: 1rem; font-weight: 400; width: 100%; height: 46px;
+  color: var(--sumi); background: var(--paper); border: 1px solid #82948a;
+  padding: 0 .7rem; border-radius: .22rem; display: block;
+}
+#catalogue input { padding-right: 2.55rem; }
+#catalogue select, #catReset { cursor: pointer; }
+#catalogue .search-clear { top: auto; right: 2px; bottom: 1px; transform: none; width: 44px; height: 44px; }
+#catReset { color: white; background: var(--matsu); border-color: var(--matsu); padding: 0 1rem; font-size: .92rem; }
+#catReset:disabled { cursor: default; background: #e6eae3; color: #50625c; border-color: transparent; }
+main :focus-visible, #catalogue #q:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+.cat-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem; margin-top: .75rem; }
+#count { color: var(--sumi); font-weight: 700; font-size: .95rem; margin: 0; }
+.cat-picks { color: var(--usuzumi); font-size: .875rem; }
+.cat-picks a { display: inline-block; color: var(--cha); font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+#grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#grid .card { border-radius: 2px; overflow-wrap: anywhere; }
+#grid .thumb { background: #ebe8df; cursor: zoom-in; }
+#grid .thumb:focus-visible { outline-offset: -3px; }
+#grid .thumb img { object-fit: contain; transform: none; }
+#grid .thumb:hover { background: #d6ded5; }
+#grid .noimg { font-size: .875rem; }
+#grid div.thumb { cursor: auto; }
+#grid .cname { font-size: 1.05rem; }
+#grid .cno, #grid .badge, #grid .own { color: var(--usuzumi); font-size: .77rem; }
+#grid .badge { color: var(--cha); font-weight: 700; background: #edf3ed; }
+#grid .meta, #grid .cat-shared { font-size: .84rem; line-height: 1.55; }
+.cat-shared { color: var(--rust); font-weight: 700; }
+#catShared, #catNote { margin-top: .45rem; }
+#lb .lb-inner { background: var(--paper); }
+#lb button { background: var(--matsu); }
+#lb .lb-name, #lb .lb-related h2 { color: var(--sumi); }
+#lb a { color: var(--cha); }
+#lb .lb-related a { background: #edf3ed; border-color: var(--waku); }
+@media (max-width: 900px) {
+  #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  main { padding-inline: 1rem; }
+  main .hero { margin: .25rem 0 .55rem; }
+  main .hero .eyebrow { display: none; }
+  main .permit { padding-inline: .65rem 0; }
+  #catalogue { padding-block: .45rem; margin-bottom: .65rem; }
+  #catalogue .cat-fields { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .6rem; }
+  #catalogue .search-wrap { grid-column: 1 / -1; }
+  #catalogue .cat-type { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+  #catalogue .cat-type select { min-width: 0; }
+  #catalogue .subtabs:not([hidden]) { gap: .45rem; }
+  .cat-status { margin-top: .55rem; gap: 0; }
+  .cat-picks { font-size: .82rem; }
+  .cat-picks a { padding-block: .12rem; }
+  #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  #grid .body { padding: .6rem; }
+  #grid .cname { font-size: 1rem; }
+  #grid .own { font-size: .74rem; }
+}
+@media (max-width: 350px) {
+  #grid { grid-template-columns: minmax(0, 1fr); }
+  #catalogue .cat-type { display: block; }
+  #catReset { padding-inline: .55rem; }
+}
+
+main .permit,#grid .noimg,.cat-picks{font-size:calc(.89 * var(--pillar-text))}
+.cat-about summary,.cat-about .disclaimer,#catalogue label,#count,#catReset{font-size:calc(.95 * var(--pillar-text))}
+#catalogue input,#catalogue select{font-size:max(16px,var(--pillar-text))}
+#grid .cname{font-size:var(--pillar-text)}
+#grid .cno,#grid .badge,#grid .own,#lb .lb-own{font-size:calc(.8 * var(--pillar-text))}
+#grid .meta,#grid .cat-shared,#lb .lb-related p{font-size:calc(.88 * var(--pillar-text))}
+#lb .lb-cap,#lb .lb-full-image{font-size:calc(.94 * var(--pillar-text))}
+#lb .lb-name,#lb .lb-related h2{font-size:calc(1.16 * var(--pillar-text))}
+#lb .lb-related a{font-size:var(--pillar-text)}
+@media(min-width:681px) and (max-height:640px){
+  /* Keep the full-image link visible above the fold on landscape phones. */
+  #lb{padding-block:50px 10px}
+  #lb .lb-inner{padding:12px}
+  #lb .lb-visual{align-self:start}
+  #lb .lb-inner img{max-height:max(80px,calc(100vh - 154px));max-height:max(80px,calc(100dvh - 154px))}
+}
+
+/* Long notes can exceed the viewport even when the photograph fits. */
+@media(min-width:681px) and (min-height:641px){
+  #lb .lb-visual{align-self:start}
+}
