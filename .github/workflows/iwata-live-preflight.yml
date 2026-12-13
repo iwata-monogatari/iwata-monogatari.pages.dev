@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: cb69dbeece182d25a4361823fa91ce3ffd5d95f0
+          EXPECTED_MAIN: 58e8810b4025b4913e19181f7e60fc0e1aeeac4b
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -84,4 +84,43 @@ jobs:
               page=fetch_live_text(path,str(time.time_ns()))
               print(path,[(w,page.count(w)) for w in words])
               assert all(w in page for w in words)
+          PY
+          python - <<'PY'
+          import json,re,time,sys,concurrent.futures,unicodedata
+          from pathlib import Path
+          sys.path.insert(0,str(Path.cwd()/'scripts'))
+          from release_guard import fetch_live_text
+          def read(k):
+           for n in range(3):
+            try:return fetch_live_text(k,str(time.time_ns()))
+            except Exception as e:
+             if n==2:raise
+             time.sleep(2)
+          tests={'/':['遠州弁','佐口行正コレクション','磐田を読む','目録336件'],'/enshu/':['遠州弁'],'/c019':['catImageState'],'/yomu/':['磐田を読む'],'/updates':['相給村','金子幾平'],'/u017':['上池ノ尻','彦島の大部分','七つの村','初めは大字西島','聞き取りの記録'],'/u006':['沖積地の東端'],'/u013':['右岸','曲の口','大立野の東'],'/u016':['蛭池','七村が合併した田原村'],'/u011':['七村が合併した田原村','聞き取りの記録'],'/u014':['七村が合併した田原村'],'/t021':['七村が合併した田原村'],'/01003-mikuriya':['七つの村','沖積地の東端'],'/s024':['蛭池・南島・小島','真光寺'],'/c010':['彦島の大部分'],'/oishi-ronko/225/':['鮫島は長野村','福田町'],'/oishi-ronko/095/':['彦島の一部'],'/c020':['遠江小圖','322種類'],'/k062':['同じ架設図','図に刻まれた年月は彫刻の時期'],'/k075':['彫刻年月'],'/01006-koyo':['彫刻年月'],'/m178':['4斗2升'],'/s011':['真光寺'],'/assets/pillars/catalogue.js':['共用画像・目録を見比べる'],'/data/release-guard.json':[str(json.loads(Path('data/release-guard.json').read_text())['generation'])]}
+          bad=re.compile('和口東方|今之浦東岸の干拓と近世新田|大立野、三ケ野|鮫島・中野 ほか|合流点に拓かれた「和の口」|明治15年の仕様帳、明治16年の架設略面|元田原村役場関係者・談|掲載判定前の原稿')
+          def hit(k):
+           try:
+            s=read(k)
+            missing=[w for w in tests[k] if w not in s]
+            if missing or bad.search(s):return k,missing,bad.findall(s)[:1]
+           except Exception as e:return k,str(e)[:75]
+          def batch(items):
+           with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
+            errors=list(filter(None,pool.map(hit,items)))
+           print('Live URLs tested',len(items),'errors',errors,flush=True)
+           return errors
+          errors=batch(list(tests))
+          m=json.loads(read('/data/search/manifest.json'))
+          assert m['generation']==json.loads(Path('data/search/manifest.json').read_text())['generation']
+          rows=json.loads(read(m['metadata']))['records']
+          assert not bad.search(json.dumps(rows,ensure_ascii=False))
+          print('Search records',len(rows),'generation',m['generation'],flush=True)
+          targets={'/u017':'上池ノ尻','/u006':'沖積地の東端','/s024':'蛭池','/k062':'同じ架設図','/c020':'遠江小圖','/m118':'6,100','/m134':'6,100','/m177':'6,100','/blog/20261112-mitsuke-sukego-yomikata/':'6,100'}
+          items=[]
+          for r in rows:
+           if r['url'] in targets:
+            tests[r['body']]=[targets[r['url']]];items.append(r['body'])
+          assert len(items)==len(targets),len(items)
+          errors+=batch(items)
+          if errors:sys.exit(1)
           PY
