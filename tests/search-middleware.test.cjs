@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const {pathToFileURL}=require('node:url');
-let hooks, beforeCount=0, dbReads=0, innerValues=[], anchorPolicy;
+let ratingMarkup=[], hooks, beforeCount=0, dbReads=0, innerValues=[], anchorPolicy;
 global.HTMLRewriter=class{constructor(){hooks ??= new Map()}on(selector,hook){hooks.set(selector,hook);return this;}transform(response){return response;}};
 (async()=>{
  // Load the real module graph and keep hooks from both HTML rewriters.
@@ -29,10 +29,10 @@ global.HTMLRewriter=class{constructor(){hooks ??= new Map()}on(selector,hook){ho
  assert.equal(publicFooterHtml(null),null);
  async function request(route,type='text/html',host='iwata-monogatari.net'){
   beforeCount=0;dbReads=0;innerValues=[];anchorPolicy=null;
-  const context={request:new Request('https://'+host+route),next:async()=>new Response('original',{headers:{'Content-Type':type}}),env:{ASSETS:{fetch:async()=>new Response('<a href="/c019">partial</a>')},DB:{prepare:sql=>{assert.match(sql,/^SELECT html FROM site_fragments/);dbReads++;return {bind:()=>({first:async()=>({html:'<a href="https://example.org/?utm_source=iwata">public footer</a>'})})};}}}};
+  const context={request:new Request('https://'+host+route),next:async()=>new Response('original',{headers:{'Content-Type':type}}),env:{ASSETS:{fetch:async()=>new Response('<a href="/c019">partial</a><script defer src="/assets/js/iwata-ratings.js?v=old"></script>')},DB:{prepare:sql=>{assert.match(sql,/^SELECT html FROM site_fragments/);dbReads++;return {bind:()=>({first:async()=>({html:'<a href="https://example.org/?utm_source=iwata">public footer</a>'})})};}}}};
   const response=await onRequest(context);
   if(type==='text/html' && response.status===200){assert.ok(hooks?.has('header.gh-site'));assert.ok(hooks.has('#atawi-network-directory'));}
-  if(hooks)for(const selector of ['header.gh-site','section.article-policy[data-common]','footer.im-foot','a'])hooks.get(selector)?.element({before:()=>beforeCount++,setInnerContent:value=>innerValues.push(value),setAttribute:(name,value)=>{anchorPolicy={name,value}}});hooks=null;return response;
+  if(hooks)for(const selector of ['header.gh-site','section.article-policy[data-common]','footer.im-foot','a'])hooks.get(selector)?.element({before:value=>{beforeCount++;ratingMarkup.push(value)},setInnerContent:value=>innerValues.push(value),setAttribute:(name,value)=>{anchorPolicy={name,value}}});hooks=null;return response;
  }
  for(const route of ['/search/','/search/help/','/search/catalog/2/']){const response=await request(route);assert.equal(response.headers.get('Referrer-Policy'),'origin');assert.equal(beforeCount,0);assert.equal(dbReads,1);assert.ok(innerValues[0].includes('referrerpolicy="origin"'));assert.ok(innerValues[2].includes('referrerpolicy="origin"'));assert.deepEqual(anchorPolicy,{name:'referrerpolicy',value:'origin'});}
  assert.equal((await request('/?q=private-test')).headers.get('Referrer-Policy'),'origin');
@@ -42,7 +42,10 @@ global.HTMLRewriter=class{constructor(){hooks ??= new Map()}on(selector,hook){ho
  assert.equal((await request('/assets/js/search-worker.js','text/javascript')).headers.get('Cache-Control'),'no-store');
  assert.equal((await request('/assets/css/article-search.css','text/css')).headers.get('Cache-Control'),'no-store');
  await request('/guide/');assert.equal(beforeCount,0);
- const article=await request('/c056');assert.equal(beforeCount,1);assert.equal(article.headers.get('Referrer-Policy'),'same-origin');
+ ratingMarkup=[]; const article=await request('/c056');assert.equal(beforeCount,1);assert.equal(article.headers.get('Referrer-Policy'),'same-origin');
+ const {ratingsVersion}=await import(fileUrl('functions/_ratings-version.js'));
+ assert.match(innerValues.join(''),new RegExp('iwata-ratings\\.js\\?v='+ratingsVersion));
+ assert.equal(ratingsVersion,require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'assets/js/iwata-ratings.js'))).digest('hex').slice(0,16));
  assert.equal((await request('/','text/html','abc.iwata-monogatari.pages.dev')).headers.get('X-Robots-Tag'),'noindex');
  const redirect=await request('/c056','text/html','iwata-monogatari.pages.dev');assert.equal(redirect.status,301);assert.equal(redirect.headers.get('Location'),'https://iwata-monogatari.net/c056');
  assert.deepEqual(refreshes,[SOURCE]);

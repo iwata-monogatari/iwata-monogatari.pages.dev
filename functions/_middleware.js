@@ -1,4 +1,5 @@
 import {withNetwork} from '../shared/site-network/network-directory.mjs';
+import {ratingsVersion} from './_ratings-version.js';
 async function fetchPartial(context, path) {
   const res = await context.env.ASSETS.fetch(new URL(path, context.request.url));
   if (!res.ok) return null;
@@ -143,7 +144,7 @@ async function onRequestOriginal(context) {
   function legacyTime() {
     if (hasRatings || !hasTitle) return "";
     hasRatings = true;
-    return '<script defer src="/assets/js/iwata-ratings.js?v=1213read"></script>';
+    return `<script defer src="/assets/js/iwata-ratings.js?v=${ratingsVersion}"></script>`;
   }
   const siteFooter = protectLinks(withCultureSites(footerHtml));
   return withHostGuard(new HTMLRewriter()
@@ -165,7 +166,7 @@ async function onRequestOriginal(context) {
     .on("header.gh-site", {
       element(el) {
         hasRatings = true;
-        el.setInnerContent(protectLinks(headerHtml), { html: true });
+        el.setInnerContent(protectLinks(headerHtml.replace(/(iwata-ratings\.js)(?:\?[^"\s<>]*)?/g, `$1?v=${ratingsVersion}`)), { html: true });
       },
     })
     .on("footer.im-foot", {

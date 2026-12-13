@@ -56,4 +56,10 @@ for url in allowed:
     if not isinstance(result[key(url)][5], int) or result[key(url)][5] < 1:
         raise ValueError('Incorrect reading time: '+url)
 print('RATINGS',len(result),'readability',Counter(x[0] for x in result.values()),'importance',Counter(x[1] for x in result.values()),'missing headers',len(missing),missing[:12])
-Path('assets/js/iwata-ratings.js').write_text(read('tools/reading_stars.js').replace('/*SCORES*/{}',json.dumps(result,ensure_ascii=False,separators=(',',':'))),encoding='utf8')
+script=read('tools/reading_stars.js').replace('/*SCORES*/{}',json.dumps(result,ensure_ascii=False,separators=(',',':')))
+Path('assets/js/iwata-ratings.js').write_text(script,encoding='utf8',newline='\n')
+# A revised body changes its time estimate; use the generated content hash so
+# readers with the previous script cached receive the current scores as well.
+import hashlib
+version=hashlib.sha256(script.encode('utf8')).hexdigest()[:16]
+Path('functions/_ratings-version.js').write_text('export const ratingsVersion = '+json.dumps(version)+';\n',encoding='utf8')
