@@ -1,0 +1,440 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-reading-1213-a']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: f05e425c72924ffec455859af472a97e419b50d6
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          """Apply the Niijima correction in a checked-out site root, preserving line endings."""
+          import json
+          import re
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          old='新島・長須賀――新居村から二つの大字へ'
+          title='新島・長須賀――新島の二文字はどこから来たか'
+          summary='新居村と倉島村から一字ずつ取った新島。両村の間にあった長須賀村との位置関係を『磐田ことはじめ』でたどります。'
+          labels=['新居村と倉島村が合併して新島村に','両村の間にあった長須賀村','上新島は旧新居村、下新島は旧倉島村']
+          previous=['新島は新居村の分村として記録される','長須賀は池田庄の文書へ接続する','分村・中世文書・移築文化財の時間差']
+          targets=['s009.html','data/pages.json','data/new-articles.json','01005-nanbu.html','c034.html','assets/img/article-guides/s009.svg','assets/img/content-brushup/s009-second.svg']
+          out={}
+          for name in targets:
+              path=Path(name)
+              s=path.read_bytes().decode('utf-8')
+              if title in s and old not in s: continue
+              assert old in s, name
+              nl='\r\n' if '\r\n' in s else '\n'
+              s=s.replace(old,title)
+              if name=='data/pages.json':
+                  rows=json.loads(s)['pages']
+                  row,=[x for x in rows if x['url']=='s009.html']
+                  a=s.index('"title": "'+title+'"')
+                  b=s.index('"level":',a)
+                  fragment=s[a:b].replace(row['summary'],summary).replace('"updated_at": "2026-08-19"','"updated_at": "2026-12-13"').replace('"新居村",','"新居村",'+nl+'        "倉島村",')
+                  s=s[:a]+fragment+s[b:]
+                  row.update(summary=summary,updated_at='2026-12-13')
+                  row['topics'].insert(row['topics'].index('新居村')+1,'倉島村')
+                  assert json.loads(s)['pages']==rows
+              elif name=='01005-nanbu.html':
+                  s,n=re.subn(r'(<a href="/s009">[^<]+</a></td><td class="col-theme">[^<]*</td><td class="col-desc">)[^<]*',r'\g<1>新居村と倉島村から一字ずつ取った新島と、両村の間にあった長須賀村をたどる。',s)
+                  assert n==1
+              elif name.endswith('.svg'):
+                  for before,after in zip(previous,labels):
+                      s=s.replace(before,after).replace(before[:12]+'</tspan><tspan x="405" dy="25">'+before[12:],after)
+                  if 'second' in name:
+                      s,n=re.subn(r'<text x="405"([^>]+)>.*?</text>',lambda m:'<text x="405"'+m[1]+'>'+labels[['230','300','365'].index(re.search(r'y="(\d+)"',m[1])[1])]+'</text>',s)
+                      assert n==3
+                  ET.fromstring(s)
+              elif name=='s009.html':
+                  s=s.replace('新島・長須賀を、旧新居村の分村、寺社、移築された中泉代官所門、池田庄立券文書の地名記録から読み直す。',summary)
+                  s=s.replace('"dateModified":"2026-08-19"','"dateModified":"2026-12-13"').replace('長野地区,新居村,中泉','長野地区,新居村,倉島村,中泉').replace('更新 2026年8月19日','更新 2026年12月13日')
+                  a=s.index('<p class="lead">')
+                  b=s.index('</main>',a)
+                  def figure(cls):
+                      start=s.index('<figure class="'+cls+'"',a)
+                      return s[start:s.index('</figure>',start)+9]
+                  def diagram(cls,count,caption):
+                      fig=figure(cls)
+                      fig=fig[:fig.index('<figcaption')]+f'<figcaption>{caption}</figcaption>'+fig[fig.index('<details'):]
+                      fig=fig[:fig.index('</summary>')+10]+f'<p>{title}</p><ul>'+''.join(f'<li>{t}</li>' for t in labels[:count])+'</ul></details></figure>'
+                      return fig.replace('width="1120" height="560"','width="810" height="455"')
+                  content=[
+                      '<p class="lead">新島の「新」は新居村から、「島」は倉島村から。熊切正次『磐田ことはじめ』の「新島」の項には、村名に一字ずつ残った二つの村と、その間にあった長須賀村が登場します。</p>',
+                      '<p class="note"><strong><time datetime="2026-12-13">2026年12月13日</time> 訂正</strong>　新島村の成立を旧稿では分村と説明しました。同書241頁の記述を確認し、新居村と倉島村の合併に訂正しました。長須賀村は別の村です。見出しと図の説明も改めました。</p>',
+                      figure('im-emaki'),
+                      '<h2>新島の「上」と「下」</h2><p>同書241頁下段の「沿革」によると、明治9年（1876）に新居村と倉島村が合併し、新島村ができました。二つの村の名から一字ずつを取ったのが、新しい村の名前です。</p>',
+                      '<p>そこで手がかりになるのが「上新島」と「下新島」です。241頁の末尾から242頁の冒頭にかけて、間に長須賀村があるため、旧新居村を上新島、旧倉島村を下新島と呼んだと記されています。二つの呼び名には、合併する前の村のまとまりが残っています。</p>',
+                      diagram('article-guide guide-comparison',2,'『磐田ことはじめ』241～242頁の記述を二つの点に分けました。村境を示す地図ではありません。'),
+                      '<h2>長須賀の名をどこまでさかのぼれるか</h2><p>243頁の下段で「長須賀」を探すと、「沿革」の冒頭に『池田庄立券文書』が挙げられています。熊切はこの文書に長須賀の地名があると記しています。ここでは熊切の紹介にとどめ、文書原本での表記や地名の初出年代は未確認です。</p>',
+                      '<p>同じ段には、かつて天竜川が今より東を流れ、川が運んだ砂が積もった土地に地名が由来するのではないか、という見方もあります。熊切自身が推測として書いた部分です。文書に地名があるという記述と、名の由来についての説明は分けて読めます。</p>',
+                      diagram('content-brushup',3,'村名の由来と上新島・下新島の対応。上から順に三つの記述を示しています。'),
+                      '<h2>新島に残る門の絵</h2><p>242頁の下段には、屋根のある門が描かれています。次の243頁上段の「中泉代官所門」を読むと、熊切は中泉代官所の門が新島の伊藤家の門になったと説明しています。挿絵の場所と、かつて代官所が置かれた場所を区別する手がかりです。</p>',
+                      '<section class="refs"><h2>出典と確認範囲</h2><p>熊切正次『磐田ことはじめ 第一編 町内の風土記』著者発行、1995年8月25日、第十四章「長野地区」。241頁下段～242頁上段「新島」の沿革、242頁下段の挿絵、243頁上段「中泉代官所門」、同頁下段「長須賀」の沿革を紙面画像で確認しました。合併に関する行政文書、門の移築時期、現在の所有状況は確認していません。</p><h2>関連する記事</h2><ul><li><a href="/s031">新島の中泉代官所門</a></li><li><a href="/s034">長須賀と立券文書</a></li><li><a href="/u056">長野地区小字資料</a></li><li><a href="/t053">池田荘の条里制と立券文書</a></li></ul></section>',
+                      '<p class="history"><strong>更新履歴</strong>　2026年8月19日全面改稿。2026年12月13日、新島村の成立と旧村名の対応を訂正。</p>'
+                  ]
+                  s=s[:a]+nl.join(content)+s[b:]
+                  assert s.count(summary)==3 and s.count('分村')==1
+              assert not any(t in s for t in ('新居村から二つ','新居村の分村','旧新居村の分村','分村・中世文書')),name
+              if name.endswith('.json'): json.loads(s)
+              out[path]=s.encode('utf-8')
+          for path,raw in out.items():
+              path.write_bytes(raw)
+              print(path.as_posix())
+
+
+          from pathlib import Path
+          import re
+          def sub(s, a, b):
+              assert a in s, a
+              return s.replace(a,b)
+          def save(p,s):
+              assert s.count('<article')==s.count('</article>')
+              p.write_bytes(s.encode('utf8'))
+          p=Path('c051.html')
+          s=p.read_bytes().decode()
+          s=sub(s,'昭和3年(1928年)に新中泉から田川までの5.3kmが先行開業し、昭和5年(1930年)12月に二俣町までの全線23kmが全通したが、営業期間はわずか6年ほどにとどまり、昭和11年(1936年)には運行を休止した。','1928年11月、新中泉から田川（上野部）までの区間で営業を始めた。翌年12月に神田公園まで、さらに1930年12月に二俣町まで延びた。</p><details><summary>路線の長さは資料によって異なります</summary><p>新中泉から田川までを、<a href="https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/007/901/1606.pdf#page=1">磐田市教育委員会『いわた文化財だより』第135号1頁</a>は約15キロ、<a href="https://www.lib-iwata-shizuoka.jp/wp-content/uploads/2016/09/b5826c9e11ad61bd4d6b9f50df190a84.pdf#page=2">磐田市立図書館「解説シート⑨」2頁</a>は5.3キロと記します。開業区間と延伸の時期を本文に示し、営業距離の確定は保留しました。</p></details><p>沿線の駅の並びは<a href="/c055">光明電鉄の19駅</a>でたどれます。')
+          s=sub(s,'1909年(明治42年)に中泉停車場から池田橋方面へ伸びた中泉軌道','<a href="https://www.lib-iwata-shizuoka.jp/person/5234/">磐田市立図書館「平野 市郎」</a>によれば1909年に営業を始めた、中泉停車場と池田橋方面を結ぶ中泉軌道')
+          s=sub(s,'1909年(明治42年)</td><td>1930年(昭和5年)全通','1909年営業開始（市立図書館による）</td><td>1928年開業、1930年に二俣町まで全通')
+          s=sub(s,'1932年(昭和7年)全線廃止','<a href="https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/007/901/1801.pdf#page=3">『いわた文化財だより』第154号3頁</a>では1930年。開通年も同誌は1907年とし、市立図書館の記載と異なる')
+          save(p,s)
+          p=Path('y009.html')
+          s=p.read_bytes().decode()
+          s=sub(s,'豊岡地区にある駅は、それぞれ周辺集落との距離、接続する道、利用目的が異なる。駅名を一覧にするだけでなく、徒歩圏、学校や公共施設、谷筋との関係を地図に置くと、鉄道が地域へ入る形の違いが分かる。','掛川方面から来ると、敷地、豊岡、上野部の順に駅が並ぶ。真ん中の豊岡駅には、鉄道以外の用事で訪れる人のための場所も設けられた。</p><p>2003年、木造の旧駅舎を取り壊し、豊岡村商工会の事務所を兼ねる駅舎が建てられた。下りホームと、上下の列車がすれ違える設備も新設された。<a href="https://www.tenhama.co.jp/about/station/toyooka/">天竜浜名湖鉄道の豊岡駅案内で駅舎と両隣の駅を見る</a>。')
+          save(p,s)
+          p=Path('f002.html')
+          s=p.read_bytes().decode()
+          s=sub(s,'日本屈指の漁獲量を誇る白いダイヤの歴史','二隻で一つの網を引く')
+          s=sub(s,'日本屈指の漁獲量を…','二隻で一つの網を引く')
+          s=sub(s,'昭和初期の難工事を経て近代漁港へと生まれ変わった「福田港」。遠州灘名物のシラス船引き網漁（二そう引き）の技術革新と、港を愛し支え続ける漁師たちの現代史を追います。','福田漁港で水揚げされたシラスが、魚市場のせりを経て、しらす干しになるまで。磐田市の漁法図と水産庁の記録から紹介します。')
+          def once(pattern,repl):
+              global s
+              s,n=re.subn(pattern,repl,s,count=1)
+              assert n==1,pattern
+          once('<p class="lead">現在の磐田市.*?</p>','<p class="lead">二隻の船で、一つの網を引く。福田のシラス漁で網を引く時間は、磐田市の説明では一回に30〜40分。陸では、早朝から魚市場のせりが始まります。</p>')
+          once('<li>砂州との世紀の闘い.*?</li>','<li>港を維持するため、港の入口などにたまる砂への対策が続けられてきました。</li>')
+          once('<li>二そう引き網による.*?</li>','<li>二そう引きでは、二隻の漁船が一つの網を曳きます。</li>')
+          once('<li>日本一級の品質.*?</li>','<li>水揚げの後は、市場のせりから加工場へ。乾燥には機械と天日の両方を使います。</li>')
+          a=s.index('<h2>漂砂の難題')
+          b=s.index('<!-- im-related:start -->',a)
+          assert not re.search('<(?:figure|img|svg|aside|section|details|table|ul|ol)\\b',s[a:b])
+          s=s[:a]+'''<h2>港の入口にたまる砂</h2>
+          <p>御前崎と浜名湖のほぼ中間にある福田漁港。港の入口に砂がたまれば、漁船が通れる水深を保つのが難しくなります。船が戻ってきたときに港の内側で波が静かであることも、水揚げのしやすさにかかわります。</p>
+          <p>水産庁の福田地区の事後評価書を開くと、地区概要には主な漁業として船びき網、主な魚種としてシラスが挙がっています。すぐ下の事業概要に並ぶのは、防波堤や護岸、砂を移すサンドバイパスなどの工事です。</p>
+          <p>この評価書が扱う事業期間は2002年度から2015年度まで。港内や港の入口にたまる土砂を減らし、船の通り道と停泊する場所を広げることが目的でした。福田漁港ができた年を示す資料とは区別して読めます。</p>
+          <details><summary>港の役割と工事計画を資料で見る</summary>
+          <p><a href="https://www.jfa.maff.go.jp/j/gyosei/assess/hyouka/h26/pdf/13fukude.pdf#page=1">水産庁「福田地区 事後評価書（期中の評価）」1頁、地区概要・事業概要</a>。記載されている工事の規模は計画値です。</p>
+          <p><a href="https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/043/471/r4keniki_hamanakoensyunada.pdf#page=3">静岡県「浜名湖・遠州灘圏域」生産拠点漁港の項</a>では、福田漁港を第4種漁港とし、船が避難する港としての役割も紹介しています。</p></details>
+          <p><strong>二隻の間にあるもの。</strong> 磐田市教育委員会の教材『わたしたちの磐田』（2021年）には、船と網を上から見た漁の図があります。二隻がそれぞれ自分の網を引いているように見えても、両方の船から延びる綱を目で追うと、先にあるのは一つの網です。これが「二そう引き」です。</p>
+          <p><a href="https://www.city.iwata.shizuoka.jp/sangyou_business/nougyou/1011391/1011926.html">磐田市「シラス」の船曳網漁図と加工の写真を見る</a></p>
+          <p><strong>港に戻ったシラスは、どうなるのでしょう。</strong> 水揚げしたシラスは福田漁港の魚市場に運ばれます。ここでせりにかけられ、買い手が決まると加工場へ届きます。しらす干しにする場合は、まず水で洗い、大きな釜でゆでます。</p>
+          <p>続いて、機械で乾燥させ、風を当てて海藻などを取り除きます。もう一度、今度は天日に干します。遠州のからっ風も、ここで出番を迎えます。最後に、シラスにまじった小さなイカやエビなどを選り分けます。</p>
+          <p>魚の大きさや塩加減、日差しや干し方によっても味が変わります。機械で乾かした後に、さらに天日に干す工程があることは、市が掲載する加工の写真でも確かめられます。</p>
+          <p><strong>食卓で出会う三つの姿。</strong> 生のままの生しらす、ゆでてしっとりと仕上げる釜揚げ、さらに干して水分を減らすしらす干し。<a href="https://fujinokuni.shokunomiyako-shizuoka.pref.shizuoka.jp/culture/article/1868">静岡県「静岡県のしらす」</a>では、この三つの食べ方と県内の主な漁法を紹介しています。</p>
+          <p class="section-label"><strong>遠州灘のシラスを調べる</strong></p>
+          <p>春から秋に漁が行われる遠州灘で、どのあたりにシラスがいるのでしょう。静岡県水産・海洋技術研究所は、海上で調査した結果と、各港に水揚げされた量を別々に公表しています。</p>
+          <p>たとえば、<a href="https://fish-exp.pref.shizuoka.jp/05wait/5-5-12/sirasu_infoR8_14.pdf#page=1">『しらす情報』2026年第14号の1頁</a>では、遠州灘の調査地点のうち、カタクチシラスが最も多く採れた地点は福田沖でした。これは調査時点の海の中の分布です。魚は海流に乗って移動するため、そのまま港の水揚げ順位にはなりません。</p>
+          <p>港に戻った船が実際にどれだけのシラスを水揚げしたかは、<a href="https://fish-exp.pref.shizuoka.jp/02fishery/2-1-1.html">同研究所の沿岸漁業情報</a>の福田の欄で調べられます。漁のあった日数や、船の組ごとの水揚げ量も一緒に見ると、漁に出た機会の多さと、一回の漁での獲れ方の違いを考えられます。</p>
+          ''' + s[b:]
+          save(p,s)
+
+
+          from pathlib import Path
+          src,home,css=map(Path,['tools/pillar_dialect.py','enshu/index.html','assets/pillars/dialect.css'])
+          code,page,styles=[p.read_text(encoding='utf-8') for p in (src,home,css)]
+          if 'def _compact(' in code:
+              assert 'class="dia-deck"' in page and '.dia-home .dia-deck' in styles
+              raise SystemExit(0)
+          old={}
+          exec(code,old)
+          code=code.replace('    if _ASSETS not in html:', '    html = _unfold(html)\n    if _ASSETS not in html:',1).replace('    return (result.replace(start,','    return _compact(result.replace(start,',1)
+          code+=r'''
+          _PLAY = """<nav class="dia-play" aria-label="遠州弁で遊ぶ"><a href="/enshu/practice/"><span aria-hidden="true">💡</span>クイズ</a><a href="/c006?view=karuta"><span aria-hidden="true">🎴</span>絵かるた</a><a href="/c008"><span aria-hidden="true">💬</span>文を変換</a></nav>"""
+          _CARDS = '<div class="dia-deck"><p>絵札から意味を調べる</p><div>' + ''.join(
+              f'<a href="/c006#{key}"><img src="/assets/karuta/c006/{key}-300.webp" alt="" decoding="async"><span>{word}</span></a>'
+              for key,word in [('chatto','ちゃっと'),('dara','だら'),('kekkoi','けっこい')]
+          ) + '</div></div>'
+          _FOLDS = {
+              'dia-reading':'📖 あんもう・けっこいを読み比べる',
+              'dia-guide':'📚 語別の解説・会話・講座',
+              'notice':'📝 例文と記録の読み方',
+              'sources':'🔎 出典と関連する読み物',
+          }
+          _PHOTO = r'<!-- academy-home-hero:photo -->.*?<!-- /academy-home-hero:photo -->'
+          _SCHOOL = '<details class="p-archive"><summary>📷 旧見付学校の写真</summary>'
+          _JUMP = _OPENING[_OPENING.index('<div class="dia-links"><b>読み比べる'):].split('\n')[0]
+
+          def _compact(html):
+              photo = re.search(_PHOTO, html, re.S)
+              if not photo or html.count(_OPENING)!=1:
+                  raise ValueError('Unexpected landing hero')
+              opening = _OPENING.split('<div class="dia-links">')[0] + _PLAY + '</div>'
+              result = html.replace(_OPENING,opening,1).replace(photo[0],_CARDS,1)
+              for cls,label in _FOLDS.items():
+                  section = re.search(fr'<section class="{cls}".*?</section>',result,re.S)
+                  if not section:
+                      raise ValueError('Missing section: '+cls)
+                  inner = (_JUMP if cls=='dia-reading' else '') + section[0]
+                  result = result.replace(section[0],f'<details class="p-archive"><summary>{label}</summary>{inner}</details>',1)
+              image = photo[0].replace('loading="eager" fetchpriority="high"', 'loading="lazy"')
+              result = result.replace('<noscript>',_SCHOOL+image+'</details><noscript>',1)
+              if _Links(html).targets - _Links(result).targets or _SCHOOL not in result:
+                  raise ValueError('Lost dialect link or school photo')
+              return result
+
+          def _unfold(html):
+              # The academy builder has already replaced the hero at this point.
+              if _SCHOOL not in html:
+                  return html
+              html = re.sub(re.escape(_SCHOOL)+_PHOTO+'</details>', '', html, count=1, flags=re.S)
+              for cls,label in _FOLDS.items():
+                  head = f'<details class="p-archive"><summary>{label}</summary>' + (_JUMP if cls=='dia-reading' else '')
+                  html,n = re.subn(re.escape(head)+fr'(<section class="{cls}".*?</section>)</details>',r'\1',html,count=1,flags=re.S)
+                  if n!=1:
+                      raise ValueError('Unexpected fold: '+cls)
+              return html
+          '''
+          styles+='''
+          .dia-home .dia-play,.dia-home .dia-deck>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.35rem,1vw,.8rem)}
+          .dia-home .dia-play{background:none;padding:0;margin:0}
+          .dia-home .dia-play a,.dia-home .dia-deck a{display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;color:var(--ink);font-weight:700;line-height:1.55;min-width:0}
+          .dia-home .dia-play a{padding:.5rem 0;border:1px solid #acc5b6;background:#e6efe5;border-radius:.75rem;font-size:clamp(.9rem,1.3vw,1rem)}
+          .dia-home .dia-play span{font-size:1.4rem}
+          .dia-home .dia-deck{min-width:0;text-align:center}
+          .dia-home .dia-deck p{font:600 1.15rem/1.55 var(--title);margin:0 0 1rem;color:var(--ink)}
+          .dia-home .dia-deck a{gap:.6rem;font:700 clamp(.95rem,1.5vw,1.2rem)/1.6 var(--title)}
+          .dia-home .dia-deck img{display:block;width:100%;height:auto;box-shadow:0 5px 12px #18352f1c;border-radius:.5rem}
+          .dia-home .dia-play a:hover,.dia-home .dia-deck a:hover{color:var(--accent);text-decoration:underline}
+          .dia-home .p-archive{border-bottom:1px solid var(--rule);margin:0;padding:0}
+          .dia-home .p-archive summary{padding:1rem .15rem;cursor:pointer;color:var(--leaf);font-weight:700;line-height:1.65}
+          .dia-home .p-archive summary:focus-visible{outline:3px solid var(--accent)}
+          .dia-home .p-archive :is(.dia-reading,.dia-guide,.sources,.notice){margin:.75rem 0 1.5rem}
+          .dia-home .p-archive .iwata-photo{max-width:36rem;margin:1rem auto}
+          .dia-home .p-archive img{display:block;width:100%;height:auto}
+          @media(max-width:840px){
+          .dia-home .academy-hero:has(.academy-home-hero-grid){padding:1rem 0 1.5rem}
+          .dia-home .dia-deck{max-width:30rem;width:100%;margin:auto}
+          .dia-home .dia-deck p{margin:0 0 .6rem}
+          .dia-home .dia-form{margin-bottom:.75rem}
+          }
+          '''
+          new={}
+          exec(code,new)
+          out=new['_compact'](page)
+          assert old['for_generator'](page).split('</header>')[-1]==new['for_generator'](out).split('</header>')[-1]
+          assert out.count('class="dia-form"')==1 and out.count('class="p-archive"')==5
+          assert new['transform'](out)==out
+          for p,v in zip((src,home,css),(code,out,styles)):
+              p.write_bytes(v.encode())
+
+
+
+          from pathlib import Path
+          import json,hashlib,re,html,subprocess
+          def read(name):return Path(name).read_text(encoding="utf-8")
+          def save(name,s):Path(name).write_text(s,encoding='utf-8')
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          def replace(name,a,b):
+              s=read(name)
+              assert s.count(a)==1,(name,a,s.count(a))
+              save(name,s.replace(a,b))
+          note='''<aside data-iwata-review="20261213" style="max-width:1080px;margin:12px auto;padding:10px 14px;border-left:4px solid #9c4b30;background:#f6efde;color:#303f38;font:normal 15px/1.75 sans-serif;text-align:left"><strong>掲載記事を再検証しています。</strong>　<a style="color:#105247;text-decoration:underline" href="/c034">従来の全記事一覧</a><details><summary style="cursor:pointer;color:#7e381e">見直しの方針</summary>これまでの記事は引き続きお読みいただけます。現在、地名や年代、人物の記述を当時の文書や地図、写真などと照合しています。確認できた事実には出典を添え、伝承や推測は事実と区別します。裏付けの取れない断定は取り下げ、誤りが分かった箇所は訂正します。一覧には照合途中の記事も含まれます。</details></aside>'''
+          ledger=json.loads(read('data/pages.json'))
+          meta=json.loads(read(json.loads(read('data/search/manifest.json'))['metadata'][1:]))
+          sources={'m015':('明治16年に三階を増築し、五階建てになりました。','磐田市「旧見付学校附磐田文庫」','https://www.city.iwata.shizuoka.jp/sports_midokoro/bunkazai/kunishitei/1002050.html'),
+          'c051':('光明電鉄は1928年11月に田川まで開業し、1930年12月に二俣まで延びました。','磐田市教育委員会『いわた文化財だより』135号 1頁','https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/007/901/1606.pdf#page=1'),
+          'u016':('南御厨の八大字を挙げた箇所で、大立野と南島の間に蛭池があります。','熊切正次『磐田ことはじめ 第一編 町内の風土記』1995年、154・173頁「沿革」。分村の告示原文は未確認です。',''),
+          't004':('池田の渡し歴史風景館では天竜川の渡船の歴史を紹介しています。','磐田市「池田の渡し歴史風景館」','https://www.city.iwata.shizuoka.jp/shisetsu_guide/toshokan_bunka/tenji/1003510.html'),
+          's009':('郷土誌では、新島村は明治9年に新居村と倉島村の合併で成立したと記されています。','熊切正次『磐田ことはじめ 第一編 町内の風土記』1995年、241頁下段「新島」。',''),
+          'k030':('岩田・大藤・向笠の三小学校は2026年3月に閉校し、4月に向陽小学校が開校しました。','磐田市の向陽小学校開校資料','https://www.city.iwata.shizuoka.jp/kyoiku/1014891/1014896/1015221.html'),
+          'r002':('貴船神社の祭典で、屋台の中では大太鼓や小太鼓、横笛などを演奏します。','磐田市「掛塚祭屋台囃子」','https://www.city.iwata.shizuoka.jp/sports_midokoro/bunkazai/kenshitei/1002067.html'),
+          'f002':('福田のシラス漁では、二隻の船で一つの網を引きます。','磐田市「シラス」','https://www.city.iwata.shizuoka.jp/sangyou_business/nougyou/1011391/1011926.html'),
+          'y009':('豊岡駅には2003年に豊岡村商工会の事務所を兼ねた駅舎が建ちました。','天竜浜名湖鉄道「豊岡」','https://tenhama.co.jp/about/station/toyooka/')}
+          titles=['旧見付学校の五階','磐田駅から消えた二つの鉄路','南御厨の八大字','東海道・池田の渡し','新島と長須賀の地名','岩田・大藤・向笠の丘陵','掛塚まつりの屋台','福田港のシラス漁','天浜線と豊岡駅']
+          allowed={p['url'] for p in meta['records']}
+          urls=sorted({'/'+p['url'].removesuffix('.html') for p in ledger['pages'] if p.get('status')=='published' and p.get('count_as_knowledge') and p.get('show_in_all_articles') and (p['content_type'] in ('reading','article','feature','feature_child','special') or p['url']=='c055.html')} & allowed)
+          assert len(urls)>400
+          print('Reading URLs:',len(urls))
+          byurl={r['url']:r for r in meta['records']}
+          cards=opts=''
+          for d,ident,title in zip(ledger['districts'],sources,titles,strict=True):
+              key=d['district_id']; name=d['name'].removesuffix('地区')
+              assert key in byurl['/'+ident]['districts'] and '/'+ident in urls
+              file=d['page'];url='/'+file[:-5]
+              pic=re.search('href="'+url+'"><img src="([^"]+)"',read('index.html'))[1]
+              fact,label,link=sources[ident]
+              ref=f'<a style="color:#154e42;text-decoration:underline" href="{link}">{label}</a>' if link else label
+              proof=f'<details style="font-size:15px;line-height:1.75;padding:8px 12px;color:#31433c;background:#f8f5e9"><summary style="cursor:pointer;font-weight:bold">🔎 照合した箇所と出典</summary>{fact}<br>{ref}</details>'
+              opts+=f'<option value="{key}" data-label="{name}" data-start="{ident}" data-first="{title}">{name}</option>'
+              cards+=f'<article><a href="/{ident}"><img src="{pic}" width="720" height="360" alt="" loading="lazy"><b>{name}</b><span>{title} →</span></a>{proof}<a href="/yomu/?area={key}#read-library">{name}の記事を絞り込む</a></article>'
+              start=f'<nav aria-label="地区の読書案内" style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 14px;margin:12px auto;background:#f5efdf;color:#183a32;max-width:1050px"><strong>📖 まずはこの一話</strong><a style="color:#104e42" href="/{ident}">{title} →</a><a style="color:#104e42" href="/yomu/?area={key}#read-library">{name}の記事を検索</a><a style="color:#104e42" href="/c034">全記事一覧（再検証中）</a></nav>'
+              s=read(file)
+              mark='<section class="district-head">'
+              assert mark in s,file
+              end=s.index('</h1>',s.index(mark))+5
+              save(file,s[:end]+start+s[end:])
+              article=ident+'.html'
+              marker={'k030':'<nav class="nav">','s009':'</main>'}.get(ident,'<footer class="im-foot">')
+              replace(article,marker,f'<nav aria-label="地区の続き" style="max-width:940px;margin:22px auto;padding:14px;background:#f3f0df;color:#18352f">📖 <a style="color:#104e42" href="/yomu/?area={key}#read-library">{name}のほかの記事へ</a>　<a style="color:#104e42" href="/yomu/#read-areas">9地区の最初の一話</a>{proof}</nav>'+marker)
+
+          themes=''.join(f'<option value="{t["id"]}">{t["name"]}</option>' for t in meta['themes'])
+          themes+='<option value="life,daily-life,folk-custom">暮らし</option><option value="nature,terrain,river,water">自然・川</option>'
+          library=f'''<section id="read-library" aria-label="読み物の検索"><h2>🔎 記事を探す</h2>
+          <form id="read-form" hidden action="/search/" method="get"><input aria-label="題名・見出し・地名" type="search" name="q" id="read-q" placeholder="例　見附 学校、光明電鉄"><select aria-label="地区" id="read-area" name="area"><option value="">全地区</option>{opts}</select><select id="read-theme" aria-label="テーマ" name="theme"><option value="">全テーマ</option>{themes}</select><button type="button" id="read-clear">条件を戻す</button></form>
+          <a hidden id="read-pick"></a><p id="read-hits" aria-live="polite">題名・見出し・概要を検索</p><ul id="read-out"></ul>
+          <footer><button hidden type="button" id="read-more">続きを表示</button><a id="read-all" href="/search/">本文全体から探す</a><a href="/c034">従来の全記事一覧</a></footer></section>
+          <script type="application/json" id="read-allow">{json.dumps(urls,separators=(',',':'))}</script><script defer src="/yomu/browse.js?v=1213a"></script>'''
+          assert all(re.fullmatch(r'/[A-Za-z0-9_/-]+',u) for u in urls)
+          save('yomu/browse.js',r'''(()=>{
+          const el=id=>document.getElementById('read-'+id),q=el('q'),area=el('area'),theme=el('theme'),out=el('out'),more=el('more'),hits=el('hits'),all=el('all');
+          const norm=v=>String(v).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/見附/g,'見付').replace(/國/g,'国').replace(/學/g,'学').replace(/鐵/g,'鉄').replace(/驛/g,'駅').replace(/光明電気鉄道/g,'光明電鉄').replace(/天浜線/g,'天竜浜名湖線').replace(/[\s・　ー─‐-]/g,'');
+          const opts=Array.from(area.options).slice(1),labels=Object.fromEntries(opts.map(o=>[o.value,o.dataset.label])),starts=Object.fromEntries(opts.map(o=>[o.value,o.dataset.start]));
+          let rows=[],filtered=[],limit=12;
+          const params=new URLSearchParams(location.search);
+          q.value=params.get('q')||'';
+          for(const s of [area,theme]){s.value=params.get(s.name)||'';if(s.selectedIndex<0)s.selectedIndex=0}
+          function draw(){
+           out.replaceChildren();
+           for(const {p} of filtered.slice(0,limit)){
+           const li=document.createElement('li'),a=document.createElement('a'),small=document.createElement('small');
+           a.href=p.url;a.textContent=p.title;small.textContent=p.districts.map(d=>labels[d]).filter(Boolean).slice(0,3).join('・')||'磐田全域';
+           li.append(small,a);out.append(li)}
+           more.hidden=filtered.length<=limit;
+           more.textContent='さらに'+Math.min(12,Math.max(0,filtered.length-limit))+'件を表示';
+           hits.textContent=filtered.length?'該当 '+filtered.length.toLocaleString('ja-JP')+' 件　／　'+Math.min(limit,filtered.length)+' 件を表示':'該当なし。地区やテーマを外すか、本文全体から探せます。';
+          }
+          function update(save=true){
+           const a=area.value,t=theme.value,terms=q.value.trim().split(/[\s　]+/).map(norm).filter(Boolean);limit=12;
+           const search=new URLSearchParams();if(a)search.set('area',a);if(t)search.set('theme',t);if(q.value.trim())search.set('q',q.value.trim());
+           if(save)history.replaceState(null,'',location.pathname+(search.size?'?'+search:'')+location.hash);
+           all.href='/search/'+(terms.length?'?q='+encodeURIComponent(q.value.trim()):'');
+           const pick=el('pick');pick.hidden=!a;if(a){pick.href='/'+starts[a];pick.textContent='📖 '+labels[a]+'の最初の一話　'+area.selectedOptions[0].dataset.first+' →'}
+           filtered=[];
+           for(const r of rows){
+           let {p,title,body}=r;if(a&&!p.districts.includes(a)||t&&!p.themes.includes(t)&&!p.ledgerThemes.some(x=>t.split(',').includes(x)))continue;
+           if(!terms.every(x=>body.includes(x)))continue;
+           r.score=terms.reduce((s,x)=>s+(title===x?80:title.startsWith(x)?35:title.includes(x)?20:0),0)+(p.id===starts[a]?9:0)+(p.districts.length===1?2:0)+(p.url.startsWith('/oishi-ronko/')?0:1);filtered.push(r)}
+           filtered.sort((a,b)=>b.score-a.score||a.rank-b.rank);draw()
+          }
+          async function start(){
+           const fetchJSON=async url=>{const r=await fetch(url);if(!r.ok)throw Error(r.status);return r.json()};
+           const m=await fetchJSON('/data/search/manifest.json'),db=await fetchJSON(m.metadata);
+           const allow=new Set(JSON.parse(el('allow').textContent));
+           const fav=['m015','c051','c055','matsuri-hadaka','c009',...Object.values(starts)];
+           rows=db.records.filter(p=>allow.has(p.url)).map((p,i)=>({p,title:norm(p.title),body:norm([p.title,p.id,p.description,...p.headings,...p.keywords,...p.aliases,...p.districts.map(d=>labels[d]||''),...db.districts.filter(d=>p.districts.includes(d.district_id)).map(d=>d.kana)].join('|')),rank:fav.includes(p.id)?fav.indexOf(p.id):i+100}));
+           if(!rows.length)throw Error('empty');
+           for(const o of opts)o.textContent=o.dataset.label+'（'+rows.filter(r=>r.p.districts.includes(o.value)).length+'）';
+           for(const o of [...theme.options].slice(1))if(!rows.some(r=>r.p.themes.includes(o.value)||r.p.ledgerThemes.some(x=>o.value.split(',').includes(x))))o.remove();
+           el('form').onsubmit=e=>{e.preventDefault();update()};q.oninput=()=>update();area.onchange=theme.onchange=()=>update();
+           more.onclick=()=>{const old=limit;limit+=12;draw();out.children[old]?.querySelector('a').focus()};
+           el('clear').onclick=()=>{q.value=area.value=theme.value='';update();q.focus()};
+           el('form').hidden=false;update(false)
+          }
+          start().catch(()=>{hits.textContent='一覧を読み込めませんでした。従来の全記事一覧からご覧ください。'})
+          })();''')
+          replace('yomu/index.html','</style>','''#contents .read-jump,.rd-jump{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px 0;font-weight:bold}
+          #contents .read-jump a,.rd-jump a{color:#124f43;text-decoration:underline;text-underline-offset:4px}
+          #contents .read-jump a:first-child{background:#154e42;color:white;padding:8px 16px;border-radius:5px;text-decoration:none}
+          #contents .read-jump{margin:-10px 0 12px}
+          #contents .read-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 36px}
+          #contents .read-grid article{background:#fffdf6;border:1px solid #d6d4c4;min-width:0}
+          #contents .read-grid article a{display:block;padding:8px 12px;line-height:1.5}
+          #contents .read-grid article a:first-child{padding:0 0 4px;text-decoration:none;font-weight:bold}
+          #contents .read-grid article a span{display:block;padding:4px 10px}
+          #contents .read-grid article b{display:block;font:700 1.25rem/1.5 "Yu Mincho",serif;color:#913f2b;padding:8px 10px 0}
+          #contents .read-grid article img{aspect-ratio:2.1}
+          #contents .read-grid article a+a{border-top:1px solid #e2decc;font-size:.92rem}
+          #read-areas,#read-library{scroll-margin-top:110px}
+          #read-library{padding:20px;background:#f1ecde;margin:0 0 25px}
+          #read-form:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
+          #read-library :is(input,select,button){font:inherit;border:1px solid #8b9e94;border-radius:5px;padding:8px;min-width:0;max-width:100%;background:white;color:#154539}
+          #read-library input{flex:1 1 280px}
+          #read-library select{flex:1 1 135px}
+          #read-library button{cursor:pointer;font-weight:bold}
+          #read-library #read-more{color:white;background:#16493e;padding:9px 22px}
+          #read-out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;margin:10px 0;padding:0;gap:8px}
+          #read-out li{background:#fffefa;border-left:3px solid #af7353;padding:8px 12px;line-height:1.6}
+          #read-out small{color:#7a4932;display:block}
+          #read-out a{font-weight:bold;display:block}
+          #read-library #read-hits{margin:10px 0;font-size:.9rem}
+          #read-pick:not([hidden]){display:block;font-weight:bold;padding-top:10px}
+          #read-library footer{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+          @media(max-width:680px){#contents .read-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#read-out{grid-template-columns:1fr}#read-library{padding:12px}#contents .read-jump{font-size:.9rem;gap:4px 12px}#contents .read-grid article a span{font-size:.93rem}}
+          </style>''')
+          replace('yomu/index.html','<a class="cover"',f'<nav class="read-jump" aria-label="読み方を選ぶ"><a href="#read-areas">🗺️ 9地区の最初の一話</a><a href="#read-library">🔎 {len(urls):,}件から探す</a></nav>'+note+'<a class="cover"')
+          replace('yomu/index.html','<p class="source-note">','<section id="read-areas"><h2>地元の一話から読む</h2><div class="read-grid">'+cards+'</div></section>'+library+'<p class="source-note">')
+          replace('index.html','<div class="p-utils">',note+'<div class="p-utils">')
+          replace('index.html','<a href="/c034">全記事一覧</a><a href="#new">','<a href="/yomu/#read-library">🔎 地区・テーマで探す</a><a href="/c034">全記事一覧</a><a href="#new">')
+          replace('c034.html','<h1>磐田物語 全記事一覧</h1>','<h1>磐田物語 全記事一覧</h1>'+note.replace('href="/c034">従来の全記事一覧','href="/yomu/#read-library">地区・テーマで絞り込む'))
+          for name in ['c055','c009','matsuri-hadaka']:
+              marker='<footer class="im-foot">'
+              replace(name+'.html',marker,'<nav style="margin:24px auto;padding:16px;background:#f6efde;max-width:940px" aria-label="読み物へ戻る"><a style="color:#134e42" href="/yomu/#read-areas">📖 9地区の最初の一話へ</a>　<a style="color:#134e42" href="/yomu/#read-library">記事を探す</a></nav>'+marker)
+          lock=Path('scripts/pillar-lock.json')
+          reg=json.loads(read(lock))
+          edits=[d['page'] for d in ledger['districts']]+[k+'.html' for k in list(sources)+['c055','c009','matsuri-hadaka']]+['yomu/index.html','enshu/index.html','assets/pillars/dialect.css']
+          for section in ('related','readings','files'):
+              for path in edits:
+                  if path in reg[section]:
+                      before=subprocess.check_output(['git','show','HEAD:'+path]).decode('utf-8-sig').replace('\r\n','\n')
+                      assert sha(before)==reg[section][path] or path=='c034.html',path
+                      reg[section][path]=sha(read(path))
+          reg['files']['yomu/browse.js']=sha(read('yomu/browse.js'))
+          save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+
+          PY
+          node --check yomu/browse.js
+          npm run build
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          npm run search:test
+          git add -A
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess,json,re
+          from pathlib import Path
+          s=Path('yomu/index.html').read_text()
+          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          assert len(ids)==len(set(ids)) and len(ids)>400
+          m=json.loads(Path('data/search/manifest.json').read_text())
+          db=json.loads(Path(m['metadata'][1:]).read_text())
+          assert not set(ids)-{r['url'] for r in db['records']}
+          assert s.count('data-first=')==9
+          for p in ('index.html','c034.html','yomu/index.html'):
+              assert '掲載記事を再検証' in Path(p).read_text()
+          assert 'dia-deck' in Path('enshu/index.html').read_text()
+          print('YOMU',len(ids))
+          PY
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '再検証の告知と全記事一覧を維持し、地区別検索・出典と訂正・遠州弁の絵札を整備'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-reading-1213-a
+          echo "candidate $(git rev-parse HEAD)"
