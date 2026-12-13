@@ -1,0 +1,17 @@
+name: Read Pages status
+on:
+  push:
+    branches: ['audit/iwata-art-status-1213']
+permissions:
+  checks: read
+  deployments: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Pages checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/iwata-monogatari/iwata-monogatari.pages.dev/commits/0792db1895bf470595567cfb3e965ed7a3105eb3/check-runs --jq '.check_runs[] | [.name,.status,.conclusion,.output.title,.output.summary[:270]]'
+          gh api 'repos/iwata-monogatari/iwata-monogatari.pages.dev/deployments?sha=0792db1895bf470595567cfb3e965ed7a3105eb3' --jq '.[]|[.environment,.created_at]'
