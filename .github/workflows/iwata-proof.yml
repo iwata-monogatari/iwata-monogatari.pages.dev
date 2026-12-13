@@ -1,0 +1,188 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-proof-1213-b']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: 6a7e76a6fbeba6ab79fb96e2bda443deb54dbaac
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import json,re,hashlib
+          def read(p):return Path(p).read_text(encoding='utf-8')
+          def save(p,s):Path(p).write_text(s,encoding='utf-8')
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def change(p,s):
+            for group in reg.values():
+              if p in group:
+                assert sha(read(p))==group[p],p
+                group[p]=sha(s)
+            save(p,s)
+
+          from xml.etree import ElementTree
+          book='熊切正次『磐田ことはじめ 第一編 町内の風土記』1995年'
+          info={
+          'u014':('御厨駅と現代の御厨 ── 開業から18日間の乗車人員','2020年3月14日、磐田市鎌田に御厨駅が開業。最初の18日間の乗車人員を磐田市統計書でたどります。'),
+          'u015':('御厨村の分立と再編 ── 鎌田と東新屋に置かれた二つの役場','明治22年に12村が合併して御厨村ができ、5年後に八大字が分かれて南御厨村ができました。鎌田と東新屋、二つの役場から村の変遷をたどります。'),
+          'u016':('南御厨村の誕生 ── 明治27年に分立した八大字を史料から読む','東脇・新出・和口・東新屋・大立野・蛭池・南島・小島。八大字の名と昭和30年の編入先を確かめます。')}
+          old={}
+          for id in ('u014','u015'):
+              p=id+'.html'
+              h=read(p)
+              a=h.splitlines()
+              title,desc=info[id]
+              old[id]=(re.search('<title>(.*?) ｜',h)[1],re.search('<meta name="description" content="([^"]+)',h)[1])
+              assert 'class="sub"' in a[296] and 'im-emaki' in a[302] and 'im-related:start' in a[394] and 'class="sources"' in a[426]
+              if id=='u014':
+                  lead='御厨駅が開業したのは令和2年。それなのに、磐田市の統計書で御厨駅に初めて人数が入るのは「令和元年度」の欄です。'
+                  body="""<h2>3月14日から、3月31日まで</h2>
+          <p>令和2年（2020年）3月14日、東海道線の袋井駅と磐田駅の間に御厨駅ができました。場所は磐田市鎌田です。</p>
+          <p>その年の3月は、まだ令和元年度。開業日を含めて数えると、年度末までちょうど18日あります。この短い期間に御厨駅で列車に乗った人は、延べ<strong>18,955人</strong>でした。</p>
+          <div class="tablewrap"><table class="kx"><caption>御厨駅の乗車人員（磐田市統計書）</caption><thead><tr><th>年度</th><th>延べ人数</th><th>1日平均</th></tr></thead><tbody>
+          <tr><th>令和元年度<br>開業から18日間</th><td>18,955人</td><td>1,053人</td></tr>
+          <tr><th>令和2年度</th><td>469,710人</td><td>1,287人</td></tr>
+          <tr><th>令和3年度</th><td>519,111人</td><td>1,422人</td></tr>
+          <tr><th>令和4年度</th><td>670,140人</td><td>1,836人</td></tr></tbody></table></div>
+          <p>最初の18日間の内訳は、定期券で乗った人が延べ9,296人、定期券以外が延べ9,659人。二つの数字を足すと、表の合計にぴたりと合います。駅で降りた人はこの数字に含まれません。</p>
+          <h2>駅の所在地「鎌田」をたどる</h2>
+          <p>JR東海の開業案内に載る「鎌田」は、明治22年（1889年）に御厨村の役場が置かれた土地でもあります。『磐田ことはじめ』154頁によると、御厨村が磐田市に編入されたのは昭和30年（1955年）。それから65年後、「御厨」の名が東海道線の駅名に加わりました。</p>
+          <p><a href="/u015">鎌田に役場を置いた御厨村と、東新屋に役場を置いた南御厨村</a></p>"""
+                  refs='<li><a href="https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/002/338/r05toukeisyo-all.pdf#page=39">磐田市『令和5年版 磐田市統計書』</a>「JR東海道本線磐田駅・豊田町駅・御厨駅乗車人員の推移」御厨駅の欄と注記。資料は都市計画課（東海旅客鉄道株式会社静岡支社）。</li><li><a href="https://jr-central.co.jp/news/release/_pdf/000040172.pdf#page=5">JR東海「2020年3月ダイヤ改正について」</a>在来線、第7項。新駅の所在地と隣の駅を確認。</li><li>'+book+'、154頁「御厨地区」。</li>'
+                  note='御厨村の磐田市編入年を昭和32年から昭和30年に訂正しました。出典を確認できなかった談話や駅名選定の経緯を取り下げました。'
+                  labels=['明治22年','鎌田に村役場','昭和30年','磐田市へ編入','令和2年　御厨駅開業']
+              else:
+                  lead='明治の記録で御厨村の役場を探すと、鎌田の名が出てきます。南御厨村の役場は東新屋。二つの村ができるまでを、地名を手がかりにたどります。'
+                  body="""<h2>鎌田に役場を置いた十二の村</h2>
+          <p>熊切正次『磐田ことはじめ』の「御厨地区」を開くと、154頁に明治22年（1889年）の合併に加わった村が並んでいます。鎌田、新貝、東貝塚、稗原のあとに、東脇から小島まで八つの名が続きます。</p>
+          <p>この十二の村が一つになったのが御厨村です。役場は鎌田に置かれました。</p>
+          <h2>五年後、東新屋にも役場ができる</h2>
+          <p>同じ本の「南御厨地区」へ、十九ページ進んでみます。173頁の「沿革」に、先ほどの東脇から小島までがもう一度出てきます。明治27年（1894年）に御厨村から分かれ、南御厨村をつくった八大字です。</p>
+          <div class="tablewrap"><table class="kx"><caption>明治27年の分村後</caption><thead><tr><th>村名と役場</th><th>大字</th></tr></thead><tbody>
+          <tr><th>御厨村<br>役場は鎌田</th><td>鎌田・新貝・東貝塚・稗原</td></tr>
+          <tr><th>南御厨村<br>役場は東新屋</th><td>東脇・新出・和口・東新屋・大立野・蛭池・南島・小島</td></tr></tbody></table></div>
+          <h2>なぜ分かれたのでしょうか</h2>
+          <p>154頁には、村政をめぐって南北で意見が異なったとあります。何が争点だったのか、この記述だけでは分かりません。分村の決定に至る村会の議事録や当時の告示は、まだ確認できていません。</p>
+          <h2>昭和30年、八大字の行き先は二つに</h2>
+          <p>昭和30年（1955年）、御厨村は磐田市に編入されました。南御厨村では、東脇・新出・和口・東新屋・大立野が磐田市へ、蛭池・南島・小島が福田町へ編入されました。</p>
+          <p><a href="/u016">八大字それぞれの地名を読む →</a></p>"""
+                  refs='<li>'+book+'、第九章「御厨地区」154頁（合併した村、鎌田の役場、分村と市への編入）、第十章「南御厨地区」173頁「沿革」（八大字、東新屋の役場、編入先）。</li>'
+                  note='合併時の村数を13から12に、分村時の大字数を9から8に訂正し、昭和30年の編入先を直しました。水利費や役場移転を原因とする説明、談話、請願書の所在、分村の月日は裏付けが取れず、取り下げました。'
+                  labels=['明治22年','十二村が合併','明治27年','八大字が分立','昭和30年　市と町へ']
+
+              guide='assets/img/quality-round4/'+id+'-guide.svg'
+              svg=read(guide)
+              for tag,v in [('title',title),('desc','、'.join(labels)),('text','磐田物語・年表'),('text',title.split(' ─')[0])]:
+                  if tag=='text' and v!='磐田物語・年表':svg=re.sub(r'(<text x="42" y="88"[^>]*>)[^<]+',r'\g<1>'+v,svg)
+                  else: svg=re.sub('(<'+tag+'[^>]*>)[^<]+',r'\g<1>'+v,svg,count=1)
+              it=iter(labels)
+              svg=re.sub(r'(<tspan [^>]*>)[^<]+',lambda m:m[1]+next(it),svg)
+              assert next(it,None)==None
+              ElementTree.fromstring(svg)
+              change(guide,svg)
+              fig=a[304].split('<figcaption>')[0]
+              fig=re.sub('alt="[^"]*"','alt="'+'、'.join(labels)+'"',fig)
+              fig=fig.replace('.svg"','.svg?v=1213r"')+'<figcaption>'+'　→　'.join([labels[0]+' '+labels[1],labels[2]+' '+labels[3],labels[4]])+'</figcaption></figure>'
+              head='\n'.join(a[:296])
+              for x,y in zip(old[id],info[id]):head=head.replace(x,y)
+              head=re.sub('(<meta property="og:description" content=")[^"]+',r'\g<1>'+desc,head)
+              head=re.sub(r'("dateModified":\s*")[0-9-]+',r'\g<1>2026-12-13',head)
+              head=head.replace(a[295],'  <h1>'+title.replace(' ── ','<br>── ')+'</h1>')
+              new=head+'\n</div>\n<article class="article">\n<p class="lead">'+lead+'</p>\n'+a[302]+'\n'+body.replace('<h2>',fig+'\n<h2>',1)+'\n<p data-nosnippet><strong>2026年12月13日 訂正</strong>　'+note+'</p>\n'+'\n'.join(a[394:427])+'\n<h3>出典と確認箇所</h3><ul>'+refs+'</ul>\n'+'\n'.join(a[436:])+'\n'
+              new=new.replace('御厨駅と現代の御厨の歴史名標へ','御厨駅の開業へ').replace('南御厨村の誕生（明治27年）の独立生活圏へ','南御厨村の八大字へ')
+              change(p,new)
+          for p in ['c010.html','s023.html','m177.html','u013.html']:
+              h=read(p)
+              if p=='c010.html':
+                  h=h.replace('鎌田・新貝・稗原・東貝塚・大立野','鎌田・新貝・稗原・東貝塚').replace('新出・東新町・東新屋・東脇・和口','新出・東新町・東新屋・東脇・和口・大立野').replace('向笠・御厨・南御厨・大藤・長野・岩田・田原・於保などの村が','向笠・御厨・大藤・長野・岩田・田原などの村と、南御厨・於保の一部が').replace('御厨村・南御厨村・長野村・岩田村・田原村、そして於保村の一部','御厨村・長野村・岩田村・田原村と、南御厨村・於保村の一部')
+                  h=h.replace('郡部の村が市域に取り込まれるたびに、磐田郡は範囲を狭めていったのである。','<a href="/u015">南御厨村</a>では、昭和30年に大立野など五大字が磐田市へ、蛭池・南島・小島は福田町へ編入された（'+book+'、173頁）。')
+              if p=='s023.html':
+                  h=re.sub(r'<p><strong>於保地区 ── 大池.*?</p>','<p><strong>於保村の役場は大原に。</strong> 明治22年（1889年）、下之郷村、浜部村、大原村、五十子村などが合併し、於保村が生まれた。役場は大原に置かれた（'+book+'、214頁上段）。</p><p data-nosnippet>2026年12月13日訂正　旧稿は於保村が南御厨村から分かれたとした。於保村の成立は、南御厨村ができる明治27年より5年早い。</p>',h)
+              if p=='m177.html':
+                  h=re.sub(r'<p><strong>天保10年の買人馬。</strong>.*?</p>','<h2>「約6,100人分」はどう計算したのか</h2><p>天保10年（1839年）、見付宿の助郷が雇った人足は約6,100人分。『東海道遠州見付宿』231頁の表には、この数字を求める手がかりがある。</p><div style="padding:1em;background:#f5f1e6;color:#273e36;text-align:center"><strong>上り100文　下り72文</strong><br>（100文 ＋ 72文）÷ 2 ＝ 86文</div><p>人足一人分の賃銭は、上りと下りで違った。そこで、年間に払った人足賃を、二つの平均である86文で割っている。こうして求めたのが延べ約6,100人分だ。同じ人が何度も働いたかどうかは、この表からは分からない。</p><p>馬も賃銭から換算しており、年間で約1,100疋分になる。</p><details><summary>📖 計算の出典</summary>田中友次郎編著『東海道遠州見付宿』1974年、第六章231頁の表「人足賃」欄、表の注と左側の本文。助郷の原帳は未確認。</details>',h)
+              if p=='u013.html':
+                  h=re.sub(r'<p[^>]*>「和口」の和を、融和.*?</p>',lambda m:m[0].split('>')[0]+'>「和口」の「わ」は、川が描いた曲がりを指すのでしょうか。熊切正次は、太田川の古い流れに目を向けました。</p>',h)
+                  h=re.sub(r'<p[^>]*>本稿は『磐田ことはじめ』175〜176頁.*?</p>','<p class="lead">太田川の右岸にある和口。町内の記録には、川の曲がりからついたという地名の話と、阿弥陀堂の鐘をめぐる言い伝えが残っています。</p>',h)
+                  h=re.sub(r'<p>『磐田ことはじめ』175頁の和口項は、.*?</p>','<p>『磐田ことはじめ』175頁によると、太田川の古い流れは西へ大きく曲がり、右岸の和口を抱くように流れていました。熊切は、川が囲んだところを「曲（わ）」と読み、その入り口が「和口」だと考えました。</p><p>川の形から地名を読み解いた一説です。名が付いた当時の記録や、古い川筋を示す絵図は未確認です。</p>',h)
+              assert h!=read(p),p
+              change(p,h)
+
+          for f in [*Path('.').glob('*.html'),Path('data/pages.json'),Path('data/new-articles.json')]:
+              p=str(f);h=read(p)
+              if not any(id in h for id in info) and '伊勢神領の村々' not in h and '令和に蘇った古代' not in h:continue
+              for id,(title,desc) in info.items():
+                  if id in old:
+                      t,d=old[id]
+                      h=h.replace(t,title).replace(d,desc)
+                      if p=='data/pages.json':
+                          h=re.sub(r'("url": "'+id+r'\.html"[^{}]*?"updated_at": )"[^"]*"',r'\g<1>"2026-12-13"',h)
+                  h=re.sub(r'(<a href="/'+id+r'"><span class="im-related-t">)[^<]*(</span><span class="im-related-d">)[^<]*',lambda m:m[1]+title+m[2]+desc,h)
+              h=h.replace('南御厨村の誕生 ── 明治27年、南部平野への展開と独立村落の生活圏',info['u016'][0]).replace('和口の河川合流点に拓かれた「和の口」の民俗と治水へ','和口の地名と太田川へ')
+              if h!=read(p):
+                  print('REVISED',p)
+                  change(p,h)
+          save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+
+          PY
+          node --check yomu/browse.js
+          npm run build
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          npm run search:test
+          git add -A
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess,json,re
+          from pathlib import Path
+          s=Path('yomu/index.html').read_text()
+          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          assert len(ids)==len(set(ids)) and len(ids)>400
+          m=json.loads(Path('data/search/manifest.json').read_text())
+          db=json.loads(Path(m['metadata'][1:]).read_text())
+          assert not set(ids)-{r['url'] for r in db['records']}
+          assert s.count('data-first=')==9
+          for p in ('index.html','c034.html','yomu/index.html'):
+              assert '掲載記事を再検証' in Path(p).read_text()
+          assert 'dia-deck' in Path('enshu/index.html').read_text()
+          print('YOMU',len(ids))
+          PY
+          python - <<'PY'
+          from pathlib import Path
+          for id,yes,no in [('u014','18,955','昭和32年（1957年）'),('u015','八大字','電撃'),('s023','214頁上段','南御厨村から分立した於保村'),('m177','86文','6,600人分'),('c010','大立野など五大字','東貝塚・大立野'),('u013','熊切正次は','融和や共同治水')]:
+              h=Path(id+'.html').read_text();assert yes in h and no not in h,id
+          PY
+
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '御厨村・於保村の沿革を訂正、御厨駅と見付宿の数値を出典から読み直す'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-proof-1213-b
+          echo "candidate $(git rev-parse HEAD)"
