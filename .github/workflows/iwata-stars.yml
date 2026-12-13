@@ -1,0 +1,228 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-stars-1213-a']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: 93ff0f8ce7d10be1fec125fce69e1f39a703d83a
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import json,re,hashlib
+          def read(p):return Path(p).read_text(encoding='utf-8')
+          def save(p,s):Path(p).write_text(s,encoding='utf-8')
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def change(p,s):
+            for group in reg.values():
+              if p in group:
+                assert sha(read(p))==group[p],p
+                group[p]=sha(s)
+            save(p,s)
+          save('tools/build_reading_stars.py',r'''"""Compute navigation aids from the published reading index, not fact-check scores."""
+          from pathlib import Path
+          from collections import Counter
+          import json, re, html, math
+          from urllib.parse import urljoin,urlparse
+          def read(p): return Path(p).read_text(encoding='utf8')
+          def key(url):return url.removesuffix('index.html').removesuffix('.html').rstrip('/')
+          page=read('yomu/index.html')
+          allowed=json.loads(re.search(r'id="read-allow">(.*?)</script>',page)[1])
+          manifest=json.loads(read('data/search/manifest.json'))
+          db=json.loads(read(manifest['metadata'][1:]))
+          starters=set(re.findall(r'data-start="([^"]+)"',page))
+          featured=set(re.findall(r'<a (?:class="cover" )?href="/([^"/]+)"><img',page.replace('>\n<img','><img')))
+          entry=starters|featured
+          rows={p['url']:p for p in db['records'] if p['url'] in allowed}
+          assert set(rows)==set(allowed)
+          incoming=Counter()
+          stats={}
+          def doc(url):
+              path=url[1:]+('index.html' if url.endswith('/') else '.html')
+              return read(path)
+          missing=[]
+          for url,p in rows.items():
+              raw=doc(url)
+              if 'gh-site' not in raw or '<h1' not in raw:missing.append(url)
+              body=re.sub(r'<(nav|script|footer|header|style|aside)\b.*?</\1>',' ',raw,flags=re.S|re.I)
+              refs={key(urlparse(urljoin(url,a)).path) for a in re.findall(r'<a\b[^>]*href="([^"]+)"',body) if not a.startswith(('#','http','//'))}
+              incoming.update(refs-{key(url)})
+              def plain(h):return re.sub(r'\s+','',html.unescape(re.sub(r'<[^>]+>','',h)))
+              paragraphs=[plain(x) for x in re.findall(r'<p\b[^>]*>(.*?)</p>',body,re.I|re.S)]
+              para=[p for p in paragraphs if len(p)>25]
+              full=json.loads(read(p['body'][1:]))['display']
+              text=''.join(para) or plain(full)
+              sentences=[s for s in re.split(r'[。！？!?]',text) if len(s)>3]
+              avg=round(sum(map(len,sentences))/max(1,len(sentences)))
+              longest=max(map(len,para),default=len(text))
+              kanji=round(100*len(re.findall(r'[一-龯々]',text))/max(1,len(text)))
+              chars=len(re.sub(r'\s+','',full))
+              stats[url]=[avg,longest,kanji,max(1,math.ceil(chars/500))]
+          result={}
+          for url,p in rows.items():
+              avg,longest,kanji,mins=stats[url]
+              n=incoming[key(url)]
+              places=len(set(p['districts'])-{'common'})
+              lead=int(p['id'] in entry)
+              ease=1+int(avg<=55)+int(longest<=200)+int(kanji<=37)+int(mins<=7)
+              importance=min(5,1+int(n>=1)+int(n>=4)+int(n>=10)+int(places>=2)+2*lead)
+              result[key(url)]=[ease,importance,avg,longest,kanji,mins,n,places,lead]
+          assert len(result)==len(allowed)
+          print('RATINGS',len(result),'readability',Counter(x[0] for x in result.values()),'importance',Counter(x[1] for x in result.values()),'missing headers',len(missing),missing[:12])
+          Path('assets/js/iwata-ratings.js').write_text(read('tools/reading_stars.js').replace('/*SCORES*/{}',json.dumps(result,ensure_ascii=False,separators=(',',':'))),encoding='utf8')
+          ''')
+          save('tools/reading_stars.js',r'''(()=>{
+          if(window.iwataReadingStars)return;
+          const scores=/*SCORES*/{};
+          const key=p=>p.replace(/index\.html$/,'').replace(/\.html$/,'').replace(/\/$/,'');
+          const get=p=>scores[key(p)];
+          const stars=n=>'<span aria-label="5段階中'+n+'" style="color:#99500b;letter-spacing:0;white-space:nowrap">'+('★'.repeat(n)+'☆'.repeat(5-n))+'</span>';
+          function badge(path,compact=false){
+           const s=get(path);if(!s)return null;
+           const [easy,importance,avg,longest,kanji,mins,n,places,lead]=s;
+           const box=document.createElement('details');box.className='iwata-ratings';
+           box.style.cssText='display:block;box-sizing:border-box;max-width:100%;font:normal 14px/1.65 sans-serif;letter-spacing:0;text-align:left;color:#243e34;background:#fffbf0;border-radius:5px;padding:6px 10px;margin:7px 0;overflow-wrap:anywhere';
+           box.innerHTML='<summary style="display:list-item;cursor:pointer;color:#243e34;font:inherit;padding:0"><span style="white-space:nowrap">読みやすさ '+stars(easy)+'</span>　<span style="white-space:nowrap">重要度 '+stars(importance)+'</span>'+(compact?'':'　<span style="white-space:nowrap">約'+mins+'分</span>')+'</summary>'+
+           '<div style="padding-top:8px"><b>読みやすさ</b>　平均'+avg+'字／文、最長段落'+longest+'字、漢字率'+kanji+'%、約'+mins+'分。平均55字以内、最長200字以内、漢字37%以下、7分以内で各＋1。読了時間は毎分500字で計算。<br>'+
+           '<b>重要度（入門の目安）</b>　ほかの読み物'+n+'件からリンク。1・4・10件に達するごとに＋1。地区登録は'+places+'地区で、2地区以上なら＋1。'+(lead?'巻頭・入門の選定記事で＋2。':'')+
+           '<br>いずれも星1から最大5までの自動評価です。史料の価値や正確さを採点したものではありません。</div>';
+           return box
+          }
+          window.iwataReadingStars={get,badge};
+          const here=key(location.pathname);
+          if(get(here)){
+           const h=document.querySelector('h1');if(h){let b=badge(here);b.insertAdjacentHTML('beforeend','<a style="color:#154e42" href="/yomu/#read-library">ほかの読み物を探す</a>');h.after(b)}
+          }else if(here==='/c034'){
+           for(const a of document.querySelectorAll('li>a[href]')){if(a.origin!==location.origin||!get(a.pathname))continue;
+           const b=badge(a.pathname,true);a.after(b)}
+          }else if(here==='/yomu'){
+           for(const a of document.querySelectorAll('main .cover,main .shelf a,main .read-grid article>a:first-child')){
+           const b=badge(a.pathname,true);if(!b)continue;
+           if(a.closest('.shelf')){const w=document.createElement('div');a.before(w);w.append(a,b)}else a.after(b)}
+          }
+          document.dispatchEvent(new Event('reading-stars-ready'))
+          })();''')
+          change('yomu/browse.js',r'''(()=>{
+          const el=id=>document.getElementById('read-'+id),q=el('q'),area=el('area'),theme=el('theme'),out=el('out'),more=el('more'),hits=el('hits'),all=el('all');
+          const sort=el('sort');
+          const norm=v=>String(v).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/見附/g,'見付').replace(/國/g,'国').replace(/學/g,'学').replace(/鐵/g,'鉄').replace(/驛/g,'駅').replace(/光明電気鉄道/g,'光明電鉄').replace(/天浜線/g,'天竜浜名湖線').replace(/[\s・　ー─‐-]/g,'');
+          const opts=Array.from(area.options).slice(1),labels=Object.fromEntries(opts.map(o=>[o.value,o.dataset.label])),starts=Object.fromEntries(opts.map(o=>[o.value,o.dataset.start]));
+          let rows=[],filtered=[],limit=12;
+          const params=new URLSearchParams(location.search);
+          q.value=params.get('q')||'';
+          for(const s of [area,theme,sort]){s.value=params.get(s.name)||'';if(s.selectedIndex<0)s.selectedIndex=0}
+          function draw(){
+           out.replaceChildren();
+           for(const {p} of filtered.slice(0,limit)){
+           const li=document.createElement('li'),a=document.createElement('a'),small=document.createElement('small');
+           a.href=p.url;a.textContent=p.title;small.textContent=p.districts.map(d=>labels[d]).filter(Boolean).slice(0,3).join('・')||'磐田全域';
+           li.append(small,a);const b=window.iwataReadingStars?.badge(p.url,true);if(b)li.append(b);out.append(li)}
+           more.hidden=filtered.length<=limit;
+           more.textContent='さらに'+Math.min(12,Math.max(0,filtered.length-limit))+'件を表示';
+           hits.textContent=filtered.length?'該当 '+filtered.length.toLocaleString('ja-JP')+' 件　／　'+Math.min(limit,filtered.length)+' 件を表示':'該当なし。地区やテーマを外すか、本文全体から探せます。';
+          }
+          function update(save=true){
+           const a=area.value,t=theme.value,terms=q.value.trim().split(/[\s　]+/).map(norm).filter(Boolean);limit=12;
+           const search=new URLSearchParams();if(a)search.set('area',a);if(t)search.set('theme',t);if(sort.value)search.set('sort',sort.value);if(q.value.trim())search.set('q',q.value.trim());
+           if(save)history.replaceState(null,'',location.pathname+(search.size?'?'+search:'')+location.hash);
+           all.href='/search/'+(terms.length?'?q='+encodeURIComponent(q.value.trim()):'');
+           const pick=el('pick');pick.hidden=!a;if(a){pick.href='/'+starts[a];pick.textContent='📖 '+labels[a]+'の最初の一話　'+area.selectedOptions[0].dataset.first+' →'}
+           filtered=[];
+           for(const r of rows){
+           let {p,title,body}=r;if(a&&!p.districts.includes(a)||t&&!p.themes.includes(t)&&!p.ledgerThemes.some(x=>t.split(',').includes(x)))continue;
+           if(!terms.every(x=>body.includes(x)))continue;
+           r.score=terms.reduce((s,x)=>s+(title===x?80:title.startsWith(x)?35:title.includes(x)?20:0),0)+(p.id===starts[a]?9:0)+(p.districts.length===1?2:0)+(p.url.startsWith('/oishi-ronko/')?0:1);filtered.push(r)}
+           const score=r=>window.iwataReadingStars?.get(r.p.url)?.[sort.value==='ease'?0:1]||0;
+           filtered.sort((a,b)=>(sort.value?score(b)-score(a):0)||b.score-a.score||a.rank-b.rank);draw()
+          }
+          async function start(){
+           const fetchJSON=async url=>{const r=await fetch(url);if(!r.ok)throw Error(r.status);return r.json()};
+           const m=await fetchJSON('/data/search/manifest.json'),db=await fetchJSON(m.metadata);
+           const allow=new Set(JSON.parse(el('allow').textContent));
+           const fav=['m015','c051','c055','matsuri-hadaka','c009',...Object.values(starts)];
+           rows=db.records.filter(p=>allow.has(p.url)).map((p,i)=>({p,title:norm(p.title),body:norm([p.title,p.id,p.description,...p.headings,...p.keywords,...p.aliases,...p.districts.map(d=>labels[d]||''),...db.districts.filter(d=>p.districts.includes(d.district_id)).map(d=>d.kana)].join('|')),rank:fav.includes(p.id)?fav.indexOf(p.id):i+100}));
+           if(!rows.length)throw Error('empty');
+           for(const o of opts)o.textContent=o.dataset.label+'（'+rows.filter(r=>r.p.districts.includes(o.value)).length+'）';
+           for(const o of [...theme.options].slice(1))if(!rows.some(r=>r.p.themes.includes(o.value)||r.p.ledgerThemes.some(x=>o.value.split(',').includes(x))))o.remove();
+           el('form').onsubmit=e=>{e.preventDefault();update()};q.oninput=()=>update();document.addEventListener('reading-stars-ready',()=>update(false));area.onchange=theme.onchange=sort.onchange=()=>update();
+           more.onclick=()=>{const old=limit;limit+=12;draw();out.children[old]?.querySelector('a').focus()};
+           el('clear').onclick=()=>{q.value=area.value=theme.value=sort.value='';update();q.focus()};
+           el('form').hidden=false;update(false)
+          }
+          start().catch(()=>{hits.textContent='一覧を読み込めませんでした。従来の全記事一覧からご覧ください。'})
+          })();''')
+          h=read('yomu/index.html').replace('browse.js?v=1213a','browse.js?v=1213stars').replace('<button type="button" id="read-clear">','<select aria-label="並べ替え" id="read-sort" name="sort"><option value="">おすすめ順</option><option value="ease">読みやすい順</option><option value="importance">重要度順</option></select><button type="button" id="read-clear">')
+          assert 'id="read-sort"' in h
+          change('yomu/index.html',h)
+          tag='<script defer src="/assets/js/iwata-ratings.js?v=1213b"></script>'
+          change('partials/header.html',read('partials/header.html')+'\n'+tag+'\n')
+          for u in json.loads(re.search(r'id="read-allow">(.*?)</script>',h)[1]):
+              p=u[1:]+('index.html' if u.endswith('/') else '.html')
+              raw=read(p)
+              if not re.search(r'<header[^>]*class="[^"]*gh-site',raw):
+                  print('Local rating include',p)
+                  assert '</head>' in raw
+                  change(p,raw.replace('</head>',tag+'</head>',1))
+          save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+          pkg=read('package.json')
+          assert '&& node tools/sync-knowledge-count.mjs"' in pkg
+          save('package.json',pkg.replace('&& node tools/sync-knowledge-count.mjs"','&& node tools/sync-knowledge-count.mjs && python tools/build_reading_stars.py"',1))
+
+          PY
+          node --check yomu/browse.js
+          npm run build
+          node --check assets/js/iwata-ratings.js
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          npm run search:test
+          git add -A
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess,json,re
+          from pathlib import Path
+          s=Path('yomu/index.html').read_text()
+          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          assert len(ids)==len(set(ids)) and len(ids)>400
+          m=json.loads(Path('data/search/manifest.json').read_text())
+          db=json.loads(Path(m['metadata'][1:]).read_text())
+          assert not set(ids)-{r['url'] for r in db['records']}
+          assert s.count('data-first=')==9
+          for p in ('index.html','c034.html','yomu/index.html'):
+              assert '掲載記事を再検証' in Path(p).read_text()
+          assert 'dia-deck' in Path('enshu/index.html').read_text()
+          print('YOMU',len(ids))
+          PY
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '読みやすさと入門の重要度を星で表示し、根拠と並べ替えを追加'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-stars-1213-a
+          echo "candidate $(git rev-parse HEAD)"
