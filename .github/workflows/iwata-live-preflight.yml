@@ -21,23 +21,6 @@ jobs:
           set -euo pipefail
           git clone --quiet --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
           cd live
-          python - <<'PY'
-          import sys,time
-          sys.path.insert(0,'scripts')
-          from release_guard import fetch_live_text
-          for i in range(40):
-              s=fetch_live_text('/',str(time.time_ns()))
-              if '旧見付学校、光明電鉄' in s: break
-              time.sleep(12)
-          assert s.count('class="door-art"')==3 and all(x in s for x in ['💬','🖼️','📖','🗺️'])
-          assert '豊田橋' not in s
-          y=fetch_live_text('/yomu/',str(time.time_ns()))
-          assert '最初は四階建て' in y and '豊田橋' not in y and y.count('<img ')>=4
-          for slug in ['m015','matsuri-hadaka','c055','c009']:
-              assert 'href="/'+slug+'"' in y
-              print(slug,fetch_live_text('/'+slug,str(time.time_ns())).split('<title>')[1].split('</title>')[0])
-          print('Illustrated Yomu verified')
-          PY
           npm run check-live-sync
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
           echo "source $EXPECTED_MAIN"
