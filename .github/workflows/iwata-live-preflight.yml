@@ -15,13 +15,52 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: f05e425c72924ffec455859af472a97e419b50d6
+          EXPECTED_MAIN: 93ff0f8ce7d10be1fec125fce69e1f39a703d83a
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
           cd live
+          python - <<'PY'
+          import sys,time
+          sys.path.insert(0,"scripts")
+          from release_guard import fetch_live_text
+          for i in range(48):
+              if 'data-iwata-review' in fetch_live_text('/yomu/',str(time.time_ns())):break
+              time.sleep(12)
+          PY
           npm run check-live-sync
+          python - <<'PY'
+          import sys,time,json,re,pathlib
+          sys.path.insert(0,"scripts")
+          from release_guard import fetch_live_text
+          def live(p):return fetch_live_text(p,str(time.time_ns()))
+          for p in ['/','/c034','/yomu/']:
+              assert '掲載記事を再検証' in live(p),p
+          assert 'dia-deck' in live('/enshu/')
+          assert 'read-form' in live('/yomu/browse.js')
+          for d in json.load(open('data/pages.json'))['districts']:
+              assert 'まずはこの一話' in live('/'+d['page'][:-5]),d
+          for slug in 'm015 c051 u016 t004 s009 k030 r002 f002 y009'.split():
+              doc=live('/'+slug)
+              assert '照合した箇所と出典' in doc,slug
+              if slug=='s009':assert '新居村から二つ' not in doc
+          print('Live links, evidence and review notices OK')
+          s=live('/yomu/')
+          urls=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          m=json.loads(live('/data/search/manifest.json'))
+          db=json.loads(live(m['metadata']))
+          assert not set(urls)-{p['url'] for p in db['records']}
+          print('Reading index',len(urls))
+          refs=0;nos=[];specific=0
+          for u in urls:
+              f=pathlib.Path(u[1:]+('index.html' if u.endswith('/') else '.html'))
+              if not f.is_file():nos.append(u);continue
+              html=f.read_text()
+              if re.search(r'参考文献|参考資料|主な参考|出典|参考史料|典拠',html):refs+=1
+              if re.search(r'[0-9０-９]+頁|#page=\d+|国立国会図書館デジタルコレクション|dl.ndl.go.jp/pid',html):specific+=1
+          print('File missing',nos[:20],len(nos),'reference terms',refs,'page or NDL',specific)
+          PY
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
           echo "source $EXPECTED_MAIN"
           python scripts/pillar_guard.py
