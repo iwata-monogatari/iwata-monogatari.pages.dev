@@ -183,3 +183,57 @@ body{font-size:var(--reader-size)!important}
   }
   .gh-directory a{white-space:normal}
 }
+
+/* Three entrances, served through the existing .gh-site partial. */
+.gh-site:has(.p-bar){position:relative;background:#fffef9;overflow:visible;z-index:40;box-shadow:none;border-bottom:1px solid #c9d4c9;min-height:0}
+.gh-site .p-bar.gh-bar{box-sizing:border-box;max-width:1216px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:0;padding:15px 28px;flex-wrap:nowrap;background:#fffef9;color:#193d34}
+.gh-site .p-bar .gh-brand{flex:none;max-width:none;align-items:flex-start;gap:5px}
+.gh-site .p-bar .gh-logo{font:800 29px/1.15 "Shippori Mincho","Yu Mincho",serif;letter-spacing:.12em;color:#153f35}
+.gh-site .p-bar .gh-dot{color:#ae442b}
+.gh-site .p-bar .gh-sub{display:block;color:#52695f;font:500 11px/1.4 system-ui,sans-serif;letter-spacing:.05em;max-width:none}
+.gh-site .p-bar .gh-directory{display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,2vw,30px);overflow:visible;position:relative;flex:0 1 auto;min-width:0}
+.gh-site .p-bar .gh-directory a,.gh-site .p-bar .gh-more summary{color:#153e34;display:flex;align-items:center;text-decoration:none;text-align:left;letter-spacing:.01em;white-space:nowrap;font:600 15px/1.5 system-ui,sans-serif;box-sizing:border-box;padding:8px 0;min-height:44px}
+.gh-site .p-bar .gh-directory>a:nth-child(n+4){font-weight:500;font-size:14px;color:#416259}
+.gh-site .p-bar a:hover,.gh-site .p-bar a[aria-current=page]{color:#9a3e26;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.gh-site .p-bar .gh-more{display:block;position:static;margin:0;padding:0;border:0;background:none;overflow:visible}
+.gh-site .p-bar .gh-more summary{border:0;cursor:pointer;justify-content:center;background:#edf2ea;padding:0 12px;font-size:13px;border-radius:3px}
+.gh-site .p-bar .gh-more summary::after{content:"＋";padding-left:6px}
+.gh-site .p-bar .gh-more[open] summary::after{content:"−"}
+.gh-site .p-bar .gh-more summary::-webkit-details-marker{display:none}
+.gh-site .p-bar .gh-more:not([open])+.gh-more-links{display:none}
+.gh-site .p-bar .gh-directory .gh-more[open]+.gh-more-links{position:absolute;display:grid;grid-template-columns:1fr 1fr;inset:auto 0 auto auto;top:100%;box-sizing:border-box;width:350px;max-width:90vw;min-width:0;gap:0 10px;padding:9px 18px;background:#fffffc;box-shadow:0 12px 28px #173c4929;border:1px solid #bfcfc5;z-index:100;max-height:66vh;overflow:auto}
+.gh-site .p-bar .gh-more-links a{font-size:14px;white-space:normal;padding:4px 0}
+@media(max-width:1000px){
+.gh-site .p-bar.gh-bar{padding:10px 18px;gap:6px}
+.gh-site .p-bar .gh-sub{display:none}
+.gh-site .p-bar .gh-logo{font-size:24px}
+.gh-site .p-bar .gh-directory{gap:12px}
+.gh-site .p-bar .gh-directory>a,.gh-site .p-bar .gh-directory>a:nth-child(n+4){font-size:13px}
+}
+@media(max-width:840px){
+.gh-site .p-bar.gh-bar{display:block;position:relative;padding:10px 13px 3px}
+.gh-site .p-bar .gh-brand{display:inline-flex}
+.gh-site .p-bar .gh-logo{font-size:23px}
+.gh-site .p-bar .gh-directory{position:static;display:flex;flex-flow:row nowrap;gap:0;justify-content:space-between;margin:5px 0 0;padding:0;width:100%}
+.gh-site .p-bar .gh-directory>a{min-height:38px;padding:4px 0;justify-content:center;font-size:clamp(12px,3.55vw,15px)}
+.gh-site .p-bar .gh-directory>a:nth-child(n+4),.gh-site .p-bar .gh-more{position:absolute;top:5px;min-height:36px;line-height:36px;display:block;font-size:12px;padding:0}
+.gh-site .p-bar .gh-directory>a:nth-child(4){right:162px}
+.gh-site .p-bar .gh-directory>a:nth-child(5){right:91px}
+.gh-site .p-bar .gh-more{right:10px}
+.gh-site .p-bar .gh-more summary{min-height:36px;padding:0 6px;font-size:11px}
+.gh-site .p-bar .gh-more[open]+.gh-more-links{right:10px}
+}
+@media(max-width:385px){
+.gh-site .p-bar .gh-logo{font-size:20px}
+.gh-site .p-bar .gh-directory>a:nth-child(n+4){font-size:10px}
+.gh-site .p-bar .gh-directory>a:nth-child(4){right:136px}
+.gh-site .p-bar .gh-directory>a:nth-child(5){right:80px}
+.gh-site .p-bar .gh-more summary{font-size:10px;padding:0 4px}
+}
+@media(max-width:330px){.gh-site .p-bar .gh-logo{font-size:17px;letter-spacing:.02em}}
+
+/* Scale editorial text with the saved preference, without changing every rem. */
+:root{--pillar-text:calc(.8 * var(--reader-size,1.25rem))}
+.gh-site>.gh-search-return{display:block;width:fit-content;margin:0 auto .6rem;color:#124d42;font-size:var(--pillar-text)}
+/* Maintain the dictionary scroll target even when a lazy image fails. */
+#panel-dict .entry .karuta-ready img{aspect-ratio:3/4;overflow:hidden}
