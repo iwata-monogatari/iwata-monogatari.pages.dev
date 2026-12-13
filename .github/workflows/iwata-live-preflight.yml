@@ -15,13 +15,62 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: 6a7e76a6fbeba6ab79fb96e2bda443deb54dbaac
+          EXPECTED_MAIN: 21be5098064e8aab59b6f794c1fc78f133b3ed45
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
           cd live
+          python - <<'PY'
+          import sys,time
+          sys.path.insert(0,"scripts")
+          from release_guard import fetch_live_text
+          for i in range(48):
+              if '18,955' in fetch_live_text('/u014',str(time.time_ns())):break
+              time.sleep(12)
+          PY
           npm run check-live-sync
+          python - <<'PY'
+          import sys,time,json,re,pathlib
+          sys.path.insert(0,"scripts")
+          from release_guard import fetch_live_text
+          def live(p):return fetch_live_text(p,str(time.time_ns()))
+          for p in ['/','/c034','/yomu/']:
+              assert '掲載記事を再検証' in live(p),p
+          assert 'dia-deck' in live('/enshu/')
+          assert 'iwataReadingStars' in live('/yomu/browse.js')
+          for id,yes,no in [('u014','18,955','昭和32年（1957年）'),('u015','八大字','電撃'),('s023','214頁上段','南御厨村から分立した於保村'),('m177','86文','6,600人分'),('c010','大立野など五大字','東貝塚・大立野'),('u013','熊切正次は','融和や共同治水')]:
+              h=live('/'+id)
+              assert yes in h and no not in h,id
+              print('STORY OK',id)
+          assert '十二村が合併' in live('/assets/img/quality-round4/u015-guide.svg')
+          assert '御厨駅開業' in live('/assets/img/quality-round4/u014-guide.svg')
+          for d in json.load(open('data/pages.json'))['districts']:
+              assert 'まずはこの一話' in live('/'+d['page'][:-5]),d
+          for slug in 'm015 c051 u016 t004 s009 k030 r002 f002 y009'.split():
+              doc=live('/'+slug)
+              assert '照合した箇所と出典' in doc,slug
+              if slug=='s009':assert '新居村から二つ' not in doc
+          print('Live links, evidence and review notices OK')
+          s=live('/yomu/')
+          urls=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          m=json.loads(live('/data/search/manifest.json'))
+          db=json.loads(live(m['metadata']))
+          assert not set(urls)-{p['url'] for p in db['records']}
+          print('Reading index',len(urls))
+          for id,phrase in [('u014','18,955'),('u015','東新屋'),('m177','86文')]:
+              rec=next(x for x in db['records'] if x['id']==id)
+              print('SEARCH',id,rec['title'])
+              assert phrase in json.loads(live(rec['body']))['display'],id
+          refs=0;nos=[];specific=0
+          for u in urls:
+              f=pathlib.Path(u[1:]+('index.html' if u.endswith('/') else '.html'))
+              if not f.is_file():nos.append(u);continue
+              html=f.read_text()
+              if re.search(r'参考文献|参考資料|主な参考|出典|参考史料|典拠',html):refs+=1
+              if re.search(r'[0-9０-９]+頁|#page=\d+|国立国会図書館デジタルコレクション|dl.ndl.go.jp/pid',html):specific+=1
+          print('File missing',nos[:20],len(nos),'reference terms',refs,'page or NDL',specific)
+          PY
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
           echo "source $EXPECTED_MAIN"
           python scripts/pillar_guard.py
@@ -33,13 +82,4 @@ jobs:
               page=fetch_live_text(path,str(time.time_ns()))
               print(path,[(w,page.count(w)) for w in words])
               assert all(w in page for w in words)
-          PY
-
-          python - <<'PY'
-          import re,pathlib
-          for p in sorted(pathlib.Path('.').glob('*.html')):
-              h=p.read_text()
-              lines=set(re.findall(r'.{0,42}(?:買人足|八大字|八カ字|南御厨村.{0,23}分[離立]|大立野.{1,3}蛭池|和口.{1,4}蛭池).{0,56}',re.sub(r'<[^>]*>','',h)))
-              if lines: print("REVIEW",p,len(lines),' '.join(sorted(lines))[:450])
-          
           PY
