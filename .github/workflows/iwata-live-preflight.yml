@@ -5,6 +5,9 @@ on:
       - 'audit/iwata-live-20261213-1105'
 permissions:
   contents: read
+concurrency:
+  group: iwata-production-preflight
+  cancel-in-progress: false
 jobs:
   verify-live:
     runs-on: ubuntu-latest
@@ -16,7 +19,7 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
-          git clone --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
+          git clone --quiet --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
           cd live
           npm run check-live-sync
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
