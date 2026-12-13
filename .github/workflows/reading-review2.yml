@@ -1,0 +1,196 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-review2]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "9df5751ed86842076174a956b3eee4834472df67"
+          python - <<'PY'
+          from pathlib import Path
+          import re,json,hashlib
+          def read(p):return Path(p).read_text(encoding='utf8')
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          def change(p,s):
+           old=read(p)
+           if s==old:return
+           for group in reg.values():
+            if p in group:
+             assert group[p]==sha(old),p
+             group[p]=sha(s)
+           Path(p).write_text(s,encoding='utf8')
+           print('edited',p)
+          
+          def put(id,h):
+           p=id+'.html'
+           h=re.sub(r'("dateModified":\s*")[\d-]+',r'\g<1>2026-12-13',h)
+           assert h!=read(p),id
+           change(p,h)
+          def para(h,first,new):
+           h,n=re.subn('<p>'+re.escape(first)+r'.*?</p>',lambda m:'<p>'+new+'</p>',h,count=1)
+           assert n,first
+           return h
+          h=read('c103.html')
+          h=h.replace('第一回卒業生の回想には、厳しい生活規律と、教師への強い信頼が同時に記録されている。','創立80周年記念誌には第一回卒業生への聞き取りがある。校庭づくりや生活規律を振り返る記事で、開校当時の記録とは書かれた時期が異なる。')
+          h=para(h,'第一回卒業生へのインタビュー','<strong>校庭の土は誰が運んだか。</strong> 静岡県立磐田南高等学校の創立80周年記念誌（2002年）には、第一回卒業生へのインタビューがある。校庭の整備をめぐって、教師も生徒も土を運んだという回想が紹介されている。年表では施設の完成が一行に収まるが、回想で目に浮かぶのは、運動場がまだ作業の場でもあった頃の学校である。')
+          h=h.replace('厳しい規律と親密な師弟関係。','生徒の身なりと冬の校則。')
+          h=para(h,'一方で、記念誌が伝える初期校風','<strong>年表と回想を読み分ける。</strong> 開校や校舎の完成は年月を追える。冬の服装や先生との作業をめぐる話は、学校を離れてから当時を振り返ったものだ。例えば、手袋を使えなかったという一人の記憶と、何年度の校則にどのような禁止事項があったかは、別々に確かめたい。記念誌の聞き取りの該当頁と発言原文は再確認中のため、校長・教頭への生涯にわたる敬意を卒業生の言葉として紹介していた箇所は取り下げた。')
+          h=re.sub('校歌については、第一回卒業生の回想にも、.*?象徴だった。','開校の時点で校章と校歌がそろっていたわけではない。校章の制定から校歌の発表までは四年。校舎や運動場の整備と並べると、学校のしるしも一つずつ加わっていったことが分かる。',h)
+          put('c103',h)
+          h=read('c167.html').replace('当時の経験者が『平気だった』と語っても、怪我がなかった証明にはならない。','遊び方の記録にけがの話が出てこなくても、それだけで当時の安全性は判断できない。')
+          put('c167',h)
+          h=read('k072.html').replace('同年は日露戦争のさなかであり、冊子は村民の疲弊が極度に達し、多額の工事費を負担することが困難だったと振り返る。','日露戦争中のこの時期、村民には多額の工事費を負担する余力が乏しかったという。これは向笠史談会が後年にまとめた『ふる里向笠』（1984年、44〜46頁）の要約である。村民一人ひとりの負担額や当時の発言は、ここからは分からない。')
+          put('k072',h)
+          h=read('u003.html')
+          h=para(h,'創建の時期は','<strong>白羽の矢は、どこに降りたか。</strong> 鎌田神明宮の「御由緒」を読むと、矢が最初に現れるのは中島の浜である。三日後、その矢が鎌と一緒にこの土地に飛んできた。そこから鎌田の名が生まれた、と神社は伝える。</p><p>浜と鎌田、そして三日という時間を挟むのが、この言い伝えの面白いところだ。矢と鎌が初めから一緒に降ってきたという旧稿の説明を改めた。これは神社に伝わる地名の由来で、村名を決めた際の文書ではない。創建の年もここでは特定しない。')
+          h=h.replace('確かな歴史としてたどれるのは、平安時代の後期からである。このころ、鎌田一帯は伊勢神宮の領地「鎌田御厨（かまだみくりや）」となった。','神明宮の由緒は、鎌田と伊勢神宮とのつながりを、神宮の領地だった鎌田御厨（かまだみくりや）にさかのぼって説明する。')
+          h=para(h,'虫封じの祈願には','<strong>お礼に納める鎌。</strong> 地名の言い伝えに出てきた鎌は、子どもの成長を願う祈りにも登場する。神明宮の説明では、幼児の「疳の虫」を鎌で切り取って封じるという意味があり、十年の満願にお礼の鎌を奉納するという。</p><p>同じ鎌でも、由緒で矢とともに飛来する鎌と、祈願した人がのちに納める鎌とでは役どころが違う。奉納の習わしから地名の成立までを証明できるわけではない。')
+          h=h.replace('平安後期に伊勢神宮領「鎌田御厨」が成立。17郷19社の総鎮守。創建は社伝（673年・651年の二説）。','伊勢神宮領「鎌田御厨」の総鎮守と伝わる。白羽の矢と鎌の話は社伝。創建年は未確定。').replace('鎌田神明宮 公式サイト（御由緒・例大祭）','<a href="https://kamadashinmeigu.com/goyuisyo.html">鎌田神明宮「御由緒」</a>（中島の浜の白羽の矢、鎌田の名と満願の鎌をめぐる社伝）')
+          put('u003',h)
+          
+          def trim(h,indices):
+           i=iter(range(100))
+           return re.sub(r'<p>[^<]+</p>',lambda m:'' if next(i) in indices else m[0],h)
+          def local(id,h,lead,sources,reason,labels):
+           h=re.sub(r'<p class="lead">.*?</p>','<p class="lead">'+lead+'</p>',h,1)
+           h=h.replace('更新 2026年8月19日','更新 2026年12月13日')
+           h=h.replace('2026年8月19日全面改稿。地域資料に基づいて本文と図表を全面改稿。','2026年12月13日　'+reason+'　2026年8月19日　全面改稿。')
+           h=h.replace('<li>本文中の関連ページ：<li>',sources+'<li>関連記事<ul><li>').replace('</li></li><li>原告示','</li></ul></li><li>原告示')
+           for v in labels:h=h.replace('地域資料の記載と未確認事項を分けて検討',v,1)
+           h=re.sub('<h2>(.*?)</h2>',r'<p style="margin-top:1.8em;font-size:1.16em;color:#254a42"><strong>\1</strong></p>',h)
+           h=h.replace('<p style="margin-top:1.8em;font-size:1.16em;color:#254a42"><strong>','<h2>',1)
+           h=re.sub('(<h2>[^<]+)</strong></p>',r'\1</h2>',h,1)
+           put(id,h)
+          pref='<li><a href="https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/083/677/meibo4.pdf#page=60">静岡県知事所轄宗教法人名簿（西部）60頁</a>。法人名と所在地を照合。</li>'
+          h=trim(read('s002.html'),{1,4,5,6,7,10,13,14,16,23,24,25,26})
+          h=h.replace('保ヶ島','保六島').replace('雲雀ヶ島','雲雀島')
+          h=para(h,'地域資料は豊島','<strong>保六島村（ほうろくじまむら）と雲雀島村（ひばりじまむら）。</strong> 『日本歴史地名大系』にある二つの村の名です。「保」の次に来るのは数字の「六」。雲雀と島の間には「ヶ」が入りません。</p><p>熊切正次『磐田ことはじめ』をもとにした町名の説明では、明治9年（1876）にこの二村が一つになり、両方の名にあった「島」に、縁起のよい「豊」を添えたといいます。二つの旧村名は地名辞典で確かめられますが、命名のいきさつは合併当時の願書や告示まで確認できていません。')
+          h=para(h,'豊島を読む要点は','<strong>水害絵図の中の二つの村</strong></p><p>天竜川の洪水を描いた絵図にも、二つの名を探せます。文政11年（1828）の水害を調べた山下琢巳の論文を開くと、第2図に当時の浸水範囲が示されています。浸水した側から見ると、細長い半島のように突き出す一帯があります。笹原島村と、保六島村、雲雀島村です。</p><p>保六島村の東に回り込むように、再び浸水域が延びています。川に近い順に水が広がった、と単純な線を引けないところがこの図の見どころです。ここで見ているのは絵図を研究者が読み取った一度の洪水の範囲。「島」の名がいつ付いたかは、図の外に残る問いです。')
+          h=re.sub(r'北島の地域記録には(<a [^>]+>八幡神社</a>).*?</p>',r'静岡県の宗教法人名簿で、北島にある\1の所在地は北島382番地。上豊島神社は豊島718番地です。前者については和泉大明神と稲荷社を合わせて祀ったという話がありますが、名簿の所在地だけでは、いつどこから移したかまでは分かりません。</p><p>旧稿では千手堂の六地蔵を北島の寺社と一緒に挙げていました。北島村と千手堂村は地名辞典でも別々の村です。六地蔵の話は<a href="/s003">千手堂・万正寺の記録</a>に移し、北島の所在地の例から外しました。</p>',h,count=1)
+          local('s002',h,'豊島の「島」は、合併する前の二つの村名に、すでに入っていました。一方、北島に伝わる古い呼び名は「法師村」。二つの町を、江戸時代の水害絵図と村名の記録から訪ねます。',pref+'<li><a href="https://geoshape.ex.nii.ac.jp/nrct/resource/22/">平凡社『日本歴史地名大系』静岡県</a>　保六島村（220000360900）・雲雀島村（220000361100）・北島村（220000362000）。</li><li><a href="https://www.jstage.jst.go.jp/article/jjhg/63/5/63_412/_pdf#page=6">山下琢巳「水害常襲地域における農地復旧の特徴と景観形成」『人文地理』63巻5号、2011年、417頁・第2図</a>。水害絵図の記述は同論文による。</li>','旧村名を保六島村・雲雀島村に訂正。水害絵図の研究を紹介。',['保六島と雲雀島','法師村という旧称','洪水の範囲と村名'])
+          h=trim(read('s003.html'),{1,2,3,4,5,6,10,12,13,15,17,18,19,20,21,22})
+          h=para(h,'地域資料は千手堂','<strong>千手堂にある千手寺。</strong> 県の宗教法人名簿を開くと、千手寺の所在地は「磐田市千手堂637番地」です。住所の最後は「堂」、お寺の名の最後は「寺」。同じ町内には六所神社も載っていて、こちらは千手堂674番地です。</p><p>熊切正次『磐田ことはじめ』が町名と結び付けて紹介するのは、村内で千手堂と呼ばれたお堂です。お堂にちなんで村の名が付いたのか、すでにあった村の名でお堂を呼んだのか。その順序を、今の住所から決めることはできません。')
+          h=h.replace('寺領六斗の永源寺、','永源寺、')
+          h=h.replace('寺領の石高表現も、どの文書・年代に基づくかを原典で確認する必要がある。','寺領の数字は、原文の単位を確認できるまで掲載を見合わせます。</p><p><strong>千手という女性と、千手観音の話</strong></p><p>市の『いわた文化財だより』第151号には、千手（千寿）という女性の名にまつわる言い伝えが載っています。母親が千手観音に子を授かるよう祈り、生まれた子に千手と名付けたという話です。誌面では、その観音が千手寺の本尊だとする説も紹介しています。</p><p>ここで名付けられたのは、一人の子どもです。この話から「千手という人がいたから村を千手堂と呼んだ」とは言えません。誌面の地図では、千手寺と、千手ゆかりの傾城塚を別々に探せます。')
+          h=h.replace('資料は寺領百石余の臨済宗','資料は臨済宗の')
+          h=para(h,'旧稿は戦国期','<strong>万正寺にある萬勝寺。</strong> 静岡県の名簿では、臨済宗妙心寺派の萬勝寺の所在地が万正寺515番地です。「萬」を「万」に書き換えても、まだ「勝」と「正」が違います。検索するときは、寺名なら「萬勝寺」、住所なら「万正寺」を使い分けると、同じ名簿の同じ行に行き着きます。</p><p>町内の八王子神社は万正寺483番地。二つの法人の所在地には、同じ「万正寺」の字が使われています。いまも名簿に載る寺について、昔の戦乱や天竜川の洪水で失われたとする説明には根拠がなく、撤回しました。')
+          h=para(h,'千手堂という地名は','同じ県の名簿の中で、千手寺と萬勝寺は続く二行に並んでいます。右側の所在地まで読むと、「千手寺・千手堂」「萬勝寺・万正寺」の二組。町名と寺名を一字ずつ見比べるには、この二行がいちばん分かりやすいところです。')
+          h=h.replace('寺院名が残した記憶と廃絶理由の空白','町名と寺名を一字ずつ比べる')
+          local('s003',h,'千手堂にあるのは千手寺。万正寺にあるのは萬勝寺。手紙の宛名と住所で、よく似た漢字を二通り書くことになります。町の名とお寺の名には、どんな違いがあるのでしょう。',pref+'<li><a href="https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/007/901/1710.pdf#page=3">磐田市『いわた文化財だより』第151号、3頁「千手（千寿）」</a>。人名の伝承と地図。</li>','寺名と所在地を照合し、寺院の廃絶を前提とした説明を訂正。',['千手堂と千手寺','万正寺と萬勝寺','人名と町名の違い'])
+          for p in ['assets/img/article-guides/s003.svg','assets/img/content-brushup/s003-second.svg']:
+           change(p,read(p).replace('寺院名が残した記憶と廃絶理由の空白','町名と寺名を一字ずつ比べる').replace('寺院名が残した記憶と廃絶理','町名と寺名を').replace('由の空白','一字ずつ比べる').replace('寺院名が残した記憶と','町名と寺名を').replace('廃絶理由の空白','一字ずつ比べる'))
+          
+          h=read('k009.html').replace('地名の由来となった「笠梅の木」は現存していますか。','言い伝えに登場する梅の木は、今もありますか。')
+          h=re.sub('<p class="faq-a"><strong>伝説の初代の木.*?</p>','<p class="faq-a"><strong>物語の木と結び付けられる一本は確認できていません。</strong>笠と梅が登場するのは、土地の名を説明する昔話です。物語の木がいつどこに生えていたか、いつ失われたかを示す記録は見つかっていません。以前は初代の木が枯れたかのように書きましたが、実在も含めて不明です。</p>',h,1)
+          h=h.replace('という伝説に由来。','と伝わる。命名を記した同時代の文書は未確認。').replace('事実として、地元にはこの名前の起源となった次のような伝説が語り継がれている。','笠と梅の二文字をつなぐ、こんな昔話がある。').replace('一人の高僧（一説には弘法大師とも、あるいは菅原道真ゆかりの人物とも言われるが未詳）','一人の旅の僧').replace('それがそのまま村の名前になった。','それが村の名前になったという。').replace('以前は初代の木が枯れたかのように書きましたが、実在も含めて不明です。','以前の記事で木が失われたと断定した箇所を訂正します。')
+          put('k009',h)
+          h=read('n019.html')
+          ans='古代の遠江国府にちなむ名だという説があります。地名からは国府とのゆかりを想像できますが、役所の建物がどこに並んでいたかまでは分かりません。現在の国府台の町境を、古代の国府の範囲として地図に描くこともできません。'
+          h=re.sub('<p class="faq-a"><strong>古代の「国府」に由来します。.*?</p>','<p class="faq-a">'+ans+'</p>',h,1)
+          h=re.sub('"text": "古代の「国府」に由来します。[^"]+"','"text": "'+ans+'"',h)
+          h=h.replace('に由来する名である。','にちなむとされる。').replace('古代の「国府（こくふ）」に由来し、','古代の「国府（こくふ）」にちなむとされ、').replace('古代の国府に由来する地名で','古代の国府にちなむとされる地名で')
+          put('n019',h)
+          dups=[re.search('<p>'+q+'.*?</p>',read('c138.html'))[0] for q in ['この照合で確定','名称の似た制度','本稿の立場は']]
+          clean=[]
+          for p in sorted(Path('.').glob('c*.html')):
+           h=read(p)
+           if not all(d in h for d in dups):continue
+           h=h.replace(dups[0],'<p>国の制度が始まった年と、磐田の各町村で実際に始まった年は区別している。地域での実施状況は次の表にまとめた。</p>').replace(dups[1],'').replace(dups[2],'')
+           put(p.stem,h)
+           clean.append(p.stem)
+          print('PASS repeated',len(clean),clean)
+          Path(lock).write_text(json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+          
+          h=read('k031-iwata.html')
+          h=re.sub('寺谷用水は、地名.*?積み重なっていることになる。','</p><p><strong>寺谷で川の水を取り入れ、浜部の方へ。</strong> 磐田市の『いわた文化財だより』が紹介するのは、寺谷村に取水口を設けた当初の水路だ。水は天竜川から引いた。天正16年（1588）に工事が始まり、同18年（1590）に完成した。寺谷村から浜部村まで三里、今の距離でおよそ12キロに及ぶ。取水口の場所は分かっても、寺谷という村の名がどう生まれたかは、この記録だけでは分からない。</p><p>用水が通っても、水面より高い田にはそのままでは水が入らない。竜洋郷土資料館には、水をくみ上げる踏車が残る。同じ市の資料には、海老島で農業を営んだ高橋市郎さんが、幼い頃に一段高い水路や田へ水を上げる様子を見たという回想も載っている。明治44年生まれの高橋さんが伝えるのは、用水ができて三百年以上たった頃の田の風景である。',h,count=1)
+          h=re.sub('<li>寺谷用水に関する資料.*?</li>','<li><a href="https://www.city.iwata.shizuoka.jp/_res/projects/default_project/_page_/001/007/901/1807.pdf#page=2">磐田市『いわた文化財だより』2018年7月号、2頁「民具が語る歴史　第1回　水を引く」</a>（取水口・延長・踏車・高橋市郎さんの回想。市の記述を要約）</li>',h)
+          put('k031-iwata',h)
+          from pathlib import Path
+          import json,re
+          baseline=["/bannan-bunka-kansha","/c009","/c072","/c097","/f016","/k001","/k003","/k009","/k031-iwata","/k038","/m016","/m017","/m026","/m061","/m116","/m142","/n019","/n021","/n022","/n033","/n083","/oishi-ronko/004/","/oishi-ronko/013/","/oishi-ronko/020/","/oishi-ronko/025/","/oishi-ronko/026/","/oishi-ronko/028/","/oishi-ronko/033/","/oishi-ronko/039/","/oishi-ronko/045/","/oishi-ronko/047/","/oishi-ronko/055/","/oishi-ronko/063/","/oishi-ronko/064/","/oishi-ronko/070/","/oishi-ronko/077/","/oishi-ronko/079/","/oishi-ronko/083/","/oishi-ronko/084/","/oishi-ronko/089/","/oishi-ronko/090/","/oishi-ronko/092/","/oishi-ronko/093/","/oishi-ronko/094/","/oishi-ronko/100/","/oishi-ronko/104/","/oishi-ronko/105/","/oishi-ronko/109/","/oishi-ronko/111/","/oishi-ronko/118/","/oishi-ronko/119/","/oishi-ronko/126/","/oishi-ronko/130/","/oishi-ronko/133/","/oishi-ronko/134/","/oishi-ronko/136/","/oishi-ronko/138/","/oishi-ronko/139/","/oishi-ronko/141/","/oishi-ronko/142/","/oishi-ronko/143/","/oishi-ronko/144/","/oishi-ronko/147/","/oishi-ronko/149/","/oishi-ronko/153/","/oishi-ronko/156/","/oishi-ronko/159/","/oishi-ronko/160/","/oishi-ronko/166/","/oishi-ronko/169/","/oishi-ronko/172/","/oishi-ronko/176/","/oishi-ronko/178/","/oishi-ronko/180/","/oishi-ronko/182/","/oishi-ronko/183/","/oishi-ronko/187/","/oishi-ronko/188/","/oishi-ronko/189/","/oishi-ronko/196/","/oishi-ronko/198/","/oishi-ronko/202/","/oishi-ronko/209/","/oishi-ronko/211/","/oishi-ronko/221/","/oishi-ronko/225/","/oishi-ronko/250/","/oishi-ronko/265/","/oishi-ronko/273/","/oishi-ronko/274/","/oishi-ronko/276/","/oishi-ronko/282/","/oishi-ronko/287/","/oishi-ronko/290/","/oishi-ronko/294/","/s015","/s016","/s017","/s023","/t005","/t006","/t007","/t013","/u002","/u003","/u008","/u018","/u019","/u020","/u022","/u023","/u024","/u027","/u033","/u034","/y011","/y012"]
+          quotes={'/c100':'筆者による例示。平氏ゆかりの地という一括りの危うさを説明。','/c103':'記念誌のインタビュー。敬意の持続や校歌への感激を卒業生に帰した文を撤回。記念誌の原頁は未照合。','/c167':'仮定の発言。引用と誤認しやすい表現を削除。','/k072':'向笠史談会『ふる里向笠』44〜46頁の要約であることを明記。原頁は未照合。','/oishi-ronko/190/':'池田の渡しの起源譚に対する筆者の解釈。','/oishi-ronko/200/':'被葬者を真田の姫と断定することへの反例。','/oishi-ronko/205/':'帯金家の由緒を一括することへの反例。'}
+          labels={'/u003':'社伝。神明宮の御由緒で浜と鎌田の順序を確認し訂正。','/k009':'伝説の梅の実在・消失を未確認に変更。','/n019':'国府由来説と遺構の場所を区別。FAQ本文と構造化データを修正。','/c009':'索引のリンク文言','/c097':'案内文','/f016':'募集文','/bannan-bunka-kansha':'資料紹介の一般論','/c072':'中泉郷の用例と現代名への連続性を要再調査','/k031-iwata':'市文化財だより2018年7月号2頁と照合。取水口と地名の起源を区別。高橋市郎氏の回想を同誌から要約。','/m061':'献上と命名の関係を要調査'}
+          out=['# 2026年12月13日　磐田物語・校閲記録','対象版 9df5751ed86842076174a956b3eee4834472df67。本文の候補箇所の判定。記事全体の検証完了を意味しない。','## 談話を含む表現 7件']+[f'- {u}　{v}' for u,v in quotes.items()]
+          out+=['','## 地名 117件','前版の初回一致箇所を抽出。以下の自動分類は資料照合前の振り分け。','']
+          for u in baseline:
+           h=read(u[1:]+('index.html' if u.endswith('/') else '.html'))
+           s=h.split('<article',1)[-1].split('<footer')[0].split('<div class="article-nav">')[0]
+           s=re.sub('<!-- im-related:start -->.*?<!-- im-related:end -->|<(script|style|nav).*?</(script|style|nav)>','',s,flags=re.S)
+           plain=re.sub('<[^>]*>','',s)
+           m=re.search('地名の由来|地名の起こり|地名の起源|地名のいわれ',plain)
+           frag=plain[max(0,m.start()-75):m.end()+100] if m else ''
+           status=labels.get(u,'伝承・推定などの注記候補あり（自動、要照合）' if re.search('伝承|伝説|推定|可能性|諸説|説が|未確認|断定|推測',frag) else '注記の有無を本文で確認する（自動、要照合）')
+           out.append('- '+u+'　'+status)
+          out+=['','## 旧村・寺社','- /s002　保六島村と雲雀島村の表記・読みを日本歴史地名大系と照合。水害は山下論文による。','- /s003　県名簿と市文化財だより151号で寺名と人名の伝承を区別。','- 熊切正次『磐田ことはじめ』200〜207頁の原紙面は再取得できず。旧称・寺領の単位・合祀経緯を要再確認。誤記の原因は未確定。','','## 共通段落を整理した記事','同じ3段落が重なる記事で一般論を短縮。各記事の固有の主張の裏付けは別途必要。',', '.join(clean)]
+          Path('docs/reading-review-20261213.md').write_text('\n'.join(out)+'\n')
+          
+          PY
+          npm run build
+          npm run release:stamp
+          node --check assets/js/iwata-ratings.js
+          python scripts/pillar_guard.py
+          npm run search:test
+          npm run release:check
+          
+          git diff --stat
+          git diff --check -- tools/reading_stars.js functions/_middleware.js
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          f=[];m=[];old=[]
+          protected={e['path'] for e in json.load(open('data/release-guard.json'))['protected_urls']}
+          for p in Path('.').rglob('*.html'):
+           h=p.read_text(errors='ignore')
+           if p.parts[0]=='partials' or p.name.startswith('google') or re.search(r'<meta [^>]*http-equiv=["\x27]?refresh',h,re.I):continue
+           f.append(str(p))
+           if 'iwata-ratings.js' in h:old.append(str(p))
+           if not re.search(r'<header\b[^>]*\bgh-site\b',h) and 'iwata-ratings.js' not in h:m.append(str(p))
+           if '<h1' not in h:print('noh1',p)
+          Path('/tmp/iwata-pages.json').write_text(json.dumps(f))
+          assert all('<h1' in Path(p).read_text() for p in m)
+          assert all('im-foot' in Path(p).read_text() for p in protected.intersection(m))
+          print('PASS pages',len(f),'direct',len(old),'missing',len(m),m[:15])
+          PY
+          npm install --prefix /tmp/iwata-dom --ignore-scripts --no-audit --no-fund linkedom@0.18.12
+          node <<'JS'
+          const {parseHTML,NodeFilter}=require('/tmp/iwata-dom/node_modules/linkedom'),fs=require('fs');
+          const js=fs.readFileSync('assets/js/iwata-ratings.js','utf8');
+          const run=new Function('document','window','location','NodeFilter','Event',js);
+          const list=require('/tmp/iwata-pages.json');
+          const allowed=new Set(JSON.parse(fs.readFileSync('yomu/index.html','utf8').match(/id="read-allow">(.*?)<\/script>/)[1]));
+          let n=0;const found=new Set();
+          for(const p of list){
+           const {document,Event}=parseHTML(fs.readFileSync(p,'utf8'));
+           const pathname='/'+p.replace(/index\.html$/,'').replace(/\.html$/,'');
+           if(['/yomu/','/c034'].includes(pathname))for(const a of document.querySelectorAll('a[href]')){
+           const url=new URL(a.getAttribute('href'),'https://iwata-monogatari.net'+pathname);
+           Object.defineProperties(a,{pathname:{value:url.pathname},origin:{value:url.origin}});
+           }
+           const w={};run(document,w,{pathname,origin:'https://iwata-monogatari.net'},NodeFilter,Event);
+           const nodes=document.querySelectorAll('[data-iwata-time]');
+           const canonical=pathname.replace(/\/$/,'');
+           if(!allowed.has(canonical)&&!allowed.has(pathname)){if(nodes.length)throw Error(p);continue}
+           n++;found.add(allowed.has(pathname)?pathname:canonical);
+           if(nodes.length!==1||!(+nodes[0].dataset.iwataTime>0)||nodes[0].closest('[hidden],template'))throw Error(p);
+           if(['/', '/enshu/','/yomu/','/c019','/c034','/c001','/m015','/search/','/matsuri','/s011'].includes(pathname))console.log('PASS',pathname,nodes[0].textContent);
+          }
+          if(found.size!==allowed.size)throw Error(JSON.stringify([...allowed].filter(u=>!found.has(u))));console.log('PASS readings',found.size);console.log('PASS DOM',list.length,n,list.length-n)
+          JS
+          npm run guard
+          git add -u
+          git add docs/reading-review-20261213.md data/search
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '豊島の旧村名と寺名を訂正、談話と社伝を整理し校閲範囲を記録'
+          echo candidate $(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/iwata-revision-1213-review2
+          
