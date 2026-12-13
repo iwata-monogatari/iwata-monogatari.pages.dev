@@ -1,0 +1,34 @@
+.reading-page{background:#faf8f1;color:#193931;margin:0;line-break:strict;overflow-wrap:anywhere;font:16px/1.95 "Yu Gothic",Meiryo,sans-serif}
+.reading-page main{width:min(93%,780px);box-sizing:border-box;margin:0 auto;padding:52px 18px 68px}
+.reading-page main p{margin:0 0 1em}
+.reading-page main h1,.reading-page main h2,.reading-page main h3{font:700 2.8rem/1.48 "Yu Mincho",serif;letter-spacing:.035em;margin:0 0 .35em}
+.reading-page main a,.reading-page footer>a{color:#085446;text-underline-offset:.22em}
+.reading-page .story-theme{color:#9b3f2e;font-size:.84rem;font-weight:bold;letter-spacing:.12em}
+.reading-page main h2{font-size:clamp(1.42rem,4vw,2rem)}
+.reading-page main h3{font-size:1.14rem}
+.reading-page .intro{color:#456256;font-size:1.04rem}
+.story-toc{margin:28px 0 45px;border-top:2px solid #114d40}
+.story-toc a{padding:14px 6px;border-bottom:1px solid #b7ccbe;display:grid;grid-template-columns:185px 1fr auto;gap:0 12px;text-decoration:none;align-items:baseline;font-weight:bold}
+.story-toc a:hover,.story-toc a:focus-visible{background:#edf1e6}
+.story-toc small{color:#81422e;font-size:.81rem}
+.story{border-top:1px solid #85a499;padding:36px 0 58px;scroll-margin-top:12px}
+.story .answer,.story .detail{font:500 1.12rem/2.1 "Yu Mincho","Hiragino Mincho ProN",Meiryo,serif;letter-spacing:.04em}
+.story .answer{font-weight:700;border-left:3px solid #b34931;background:#f4f1e6;padding:15px 18px;margin:22px 0 26px}
+.story sup a{font:600 .77rem/1 system-ui,sans-serif;padding:0 2px}
+.source-list{background:#ecf1ea;padding:18px 22px;margin-top:24px}
+.source-list ol{margin:8px 0 0;padding-left:1.5em;font-size:.92rem}
+.source-list li{padding:4px 0;scroll-margin-top:35px}
+.source-list li:target{background:#ffebae}
+.story-follow{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:.92rem;margin-top:18px}
+.story-follow a,.first-sources a{padding:8px 0;display:inline-block;font-weight:600}
+.first-sources{border-block:1px solid #92b1a7;margin:32px 0;padding:22px 0}
+.first-sources a{display:block}
+.proof-only{padding:7px 12px;background:#ffedb9;font-size:.83rem;color:#724216}
+.reading-page footer>a{display:block;text-align:center;padding:24px}
+@media(max-width:650px){.reading-page main{padding:22px 6px 46px}.reading-page main h1{font-size:2rem}.story-toc a{grid-template-columns:1fr auto;padding:10px 2px;line-height:1.55}.story-toc small{grid-column:1/-1}.story .answer,.story .detail{font-size:1.03rem;line-height:1.94}.source-list{padding:14px}.story{padding-bottom:32px}.story-follow{gap:0 15px}}
+
+.reading-page .intro{font-size:calc(1.04 * var(--pillar-text))}
+.story .answer,.story .detail{font-size:calc(1.12 * var(--pillar-text))}
+.source-list ol,.story-follow{font-size:calc(.95 * var(--pillar-text))}
+.reading-page .story-theme,.story-toc small{font-size:calc(.85 * var(--pillar-text))}
+@media(max-width:650px){.story .answer,.story .detail{font-size:calc(1.04 * var(--pillar-text))}}

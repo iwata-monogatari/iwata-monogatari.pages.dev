@@ -56,6 +56,8 @@ def external_activity_links(markup, scenes):
 
 
 def split_pages(root, result, courses, lessons, practice, explorer, scenes, check=False, entries=None):
+    from pillar_dialect import for_generator, transform
+    result = for_generator(result)
     head = re.search(r'<head>(.*?)</head>', result, re.S).group(1)
     head = re.sub(r'<!-- academy-home-hero:style -->.*?<!-- /academy-home-hero:style -->','',head,flags=re.S)
     head = re.sub(r'<script\b[^>]*enshu-academy\.js[^>]*></script>', '', head)
@@ -119,7 +121,7 @@ def split_pages(root, result, courses, lessons, practice, explorer, scenes, chec
     if legacy not in landing:
         landing = landing.replace('</main>', legacy+'</main>')
     from enshu_home_hero import apply_home_hero
-    outputs['enshu/index.html'] = apply_home_hero(landing)
+    outputs['enshu/index.html'] = transform(apply_home_hero(landing))
     for path, markup in outputs.items():
         target = root/path
         if check:

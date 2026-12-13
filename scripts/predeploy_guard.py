@@ -365,6 +365,9 @@ def verify_latest_sync(pages, latest, index_html, updates_html):
 
 
 def main():
+    from pillar_guard import verify as check_pillars
+    check_pillars(ROOT)
+
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--strict-deploy",
