@@ -89,6 +89,22 @@ jobs:
                   note='合併時の村数を13から12に、分村時の大字数を9から8に訂正し、昭和30年の編入先を直しました。水利費や役場移転を原因とする説明、談話、請願書の所在、分村の月日は裏付けが取れず、取り下げました。'
                   labels=['明治22年','十二村が合併','明治27年','八大字が分立','昭和30年　市と町へ']
 
+              if id=='u014':
+                  body+="""<details style="margin:20px 0"><summary style="cursor:pointer;color:#175646;font-weight:bold">🚃 磐田駅・豊田町駅と比べてみる</summary>
+          <p>市の統計書では、御厨駅のすぐ上に豊田町駅、その上に磐田駅の数字が並びます。三駅を東から西へ、実際に列車が停まる順に並べ替えてみましょう。令和4年度の、ある一日あたりの規模が見えてきます。</p>
+          <div class="tablewrap"><table class="kx"><caption>令和4年度の乗車人員（延べ人数）</caption><thead><tr><th>駅</th><th>年間</th><th>1日平均</th></tr></thead><tbody><tr><th>御厨</th><td>670,140人</td><td>1,836人</td></tr><tr><th>磐田</th><td>1,978,665人</td><td>5,421人</td></tr><tr><th>豊田町</th><td>828,185人</td><td>2,269人</td></tr></tbody></table></div>
+          <p>御厨駅と豊田町駅の差は、1日平均で433人。磐田駅の数字を御厨駅の数字で割ると、およそ3倍になります。</p>
+          <p><strong>定期券で乗った人は、どのくらい？</strong>　御厨駅の年間67万140人のうち、定期券を使ったのは延べ42万3,400人。全体の約63％です。定期券の種類まではこの表に載っていないので、通学と通勤の割合は分かりません。</p>
+          <p>前年の令和3年度と比べてみると、定期券の利用は35万7,654人から6万5,746人増えています。定期券以外は16万1,457人から24万6,740人に増え、差は8万5,283人。年間の増加分を二つに分けると、定期券以外の伸びのほうが大きかったことが分かります。</p></details>
+          <details style="margin:20px 0"><summary style="cursor:pointer;color:#175646;font-weight:bold">🔎 1日平均の計算を確かめる</summary><p>開業した年の欄に戻り、18,955を18日で割ると、1,053.05…となります。表に載る1,053人と、整数のところまで一致します。年度の日数で割ってしまうと、駅がまだなかった期間まで含めることになります。</p><p>一方、令和4年度は4月1日から翌年の3月31日までの365日間です。670,140を365で割ると1,836。毎日同じ人数が乗ったという意味ではなく、土曜・日曜や祝日も含めてならした数字です。</p></details>"""
+              else:
+                  body+="""<details style="margin:20px 0"><summary style="cursor:pointer;color:#175646;font-weight:bold">📖 大立野を例に、古い住所をたどる</summary>
+          <p>同じ大立野でも、明治22年の合併から分村までの記録を探すときと、明治27年の分村後の記録を探すときとでは、手がかりになる村名が違います。『磐田ことはじめ』の二つの章を使って、年代順に並べてみましょう。</p>
+          <div class="tablewrap"><table class="kx"><caption>大立野の名を探すときの手がかり</caption><thead><tr><th>時期</th><th>探す名前</th><th>参照頁</th></tr></thead><tbody><tr><td>明治22年の合併前</td><td>大立野村</td><td>154頁</td></tr><tr><td>合併後から分村まで</td><td>御厨村の大立野</td><td>154頁</td></tr><tr><td>明治27年の分村後</td><td>南御厨村の大立野</td><td>173頁</td></tr><tr><td>昭和30年の編入後</td><td>磐田市の大立野</td><td>173頁</td></tr></tbody></table></div>
+          <p>手元の古いはがきに大立野とあって、消印が明治30年なら、まず「南御厨村」の項を開けます。明治25年なら「御厨村」の項です。土地の名はそのままでも、記録を探す章が変わります。</p>
+          <p>隣の欄に並ぶ蛭池を同じように追ってみます。御厨村から南御厨村へ移るところまでは大立野と一緒。昭和30年になると、今度は福田町の記録を探すことになります。昭和30年より前の南御厨村を調べるときに、磐田市へ編入された五つの大字だけを拾うと、この蛭池を見落としてしまいます。</p></details>
+          <details style="margin:20px 0"><summary style="cursor:pointer;color:#175646;font-weight:bold">🔎 「村」と「大字」の数え方</summary>
+          <p>合併前の鎌田村や新貝村には、それぞれ村の名がありました。合併して御厨村ができたあとも、鎌田や新貝という地名は村の中の区分として残りました。これがここでいう「大字」です。</p><p>154頁では、合併前の村を一つずつ数えると十二。173頁で南御厨村に移った大字を一つずつ数えると八。前の頁の名から後の頁の名を消していくと、鎌田・新貝・東貝塚・稗原の四つが残ります。御厨村の範囲がいつ変わったかを、地名から確かめることができます。</p></details>"""
               guide='assets/img/quality-round4/'+id+'-guide.svg'
               svg=read(guide)
               for tag,v in [('title',title),('desc','、'.join(labels)),('text','磐田物語・年表'),('text',title.split(' ─')[0])]:
@@ -101,7 +117,7 @@ jobs:
               change(guide,svg)
               fig=a[304].split('<figcaption>')[0]
               fig=re.sub('alt="[^"]*"','alt="'+'、'.join(labels)+'"',fig)
-              fig=fig.replace('.svg"','.svg?v=1213r"')+'<figcaption>'+'　→　'.join([labels[0]+' '+labels[1],labels[2]+' '+labels[3],labels[4]])+'</figcaption></figure>'
+              fig=fig+'<figcaption>'+'　→　'.join([labels[0]+' '+labels[1],labels[2]+' '+labels[3],labels[4]])+'</figcaption></figure>'
               head='\n'.join(a[:296])
               for x,y in zip(old[id],info[id]):head=head.replace(x,y)
               head=re.sub('(<meta property="og:description" content=")[^"]+',r'\g<1>'+desc,head)
