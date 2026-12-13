@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: 58e8810b4025b4913e19181f7e60fc0e1aeeac4b
+          EXPECTED_MAIN: c25eed0f7268a6265a70b1ddbf129d72eeb89767
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -124,3 +124,50 @@ jobs:
           errors+=batch(items)
           if errors:sys.exit(1)
           PY
+          npm install --prefix /tmp/iwata-browser --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          node <<'JS'
+          const {chromium}=require('/tmp/iwata-browser/node_modules/playwright-core');
+          (async()=>{
+          const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+          try{
+           const p=await browser.newPage();
+           const assert=require('node:assert/strict');
+           const origin='https://iwata-monogatari.net';
+           const layout=async label=>{
+            let state=await p.evaluate(()=>({w:innerWidth,total:document.documentElement.scrollWidth,text:document.body.innerText.length}));
+            console.log('VIEW',label,state);
+            assert(state.total<=state.w+1 && state.text>100,label);
+           };
+           const go=async path=>{
+            const response=await p.goto(origin+path+(path.includes('?')?'&':'?')+'fga_internal=1',{waitUntil:'domcontentloaded'});
+            assert.equal(response.status(),200);
+            await p.locator('h1').first().waitFor({state:'visible'});
+           };
+           for(const width of [360,390,1366]){
+            await p.setViewportSize({width,height:844});
+            for(const path of ['/','/enshu/','/c019','/yomu/','/updates','/c103','/c072','/s002','/s003']){
+             await go(path);
+             await layout(path);
+            }
+            await go('/search/?q='+encodeURIComponent('佐口行正氏所蔵史料 目録'));
+            let hit=p.locator('h3 a[href="/c019"]').first();
+            await hit.waitFor({state:'visible',timeout:14000});
+            await layout('old title');
+            await go('/enshu/records/1244/#g1244-5adcfbdb');
+            assert.match(await p.locator('#g1244-5adcfbdb').innerText(),/蒸す/);
+            await layout('1244');
+            await go('/c019');
+            for(const [id,word] of [['ts-38','明治三十二年'],['ts-67','本文は写っていません'],['ts-80','明治40年']]){
+             await p.getByRole('button',{name:new RegExp('^'+id+' ')}).click();
+             const dialog=p.getByRole('dialog');
+             await dialog.waitFor({state:'visible'});
+             assert((await dialog.innerText()).includes(word));
+             const b=await dialog.boundingBox();
+             assert(b && b.x>=-1 && b.x+b.width<=width+1 && b.height<=846);
+             await p.getByRole('button',{name:'閉じる',exact:true}).click();
+             console.log('PASS dialog',id,width);
+            }
+           }
+          }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
