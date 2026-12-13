@@ -1,0 +1,46 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-claims]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "9df5751ed86842076174a956b3eee4834472df67"
+          python - <<'PY'
+          import re,json
+          from pathlib import Path
+          urls=json.loads(re.search('id="read-allow">(.*?)</script>',Path('yomu/index.html').read_text())[1])
+          from collections import defaultdict
+          dups=defaultdict(set)
+          t=[0]*5
+          for u in urls:
+           h=Path(u[1:]+('index.html' if u.endswith('/') else '.html')).read_text()
+           s=h.split('<article',1)[-1].split('<footer')[0].split('<div class="article-nav">')[0]
+           s=re.sub('<!-- im-related:start -->.*?<!-- im-related:end -->|<(script|style|nav).*?</(script|style|nav)>','',s,flags=re.S)
+           links=re.findall(r'<a\b[^>]*href=["\x27](https?://[^"\x27]+)',s)
+           links=[x for x in links if 'iwata-monogatari.net' not in x and 'fujigaoka-service' not in x]
+           plain=re.sub('<[^>]*>','',s)
+           t[0]+=bool(links)
+           t[1]+=any('city.iwata.shizuoka.jp/' in x or 'lib-iwata-shizuoka.jp/' in x for x in links)
+           t[2]+=bool(re.search(r'\d+\s*頁',plain))
+           t[3]+=bool(re.search(r'・談[）)]|さんは語|と語って|と振り返',plain))
+           t[4]+=bool(re.search('地名の由来|地名の起こり|地名の起源|地名のいわれ',plain))
+           for pat,tag in [(r'・談[）)]|さんは語|と語って|と振り返','quote'),('地名の由来|地名の起こり|地名の起源|地名のいわれ','name')]:
+            m=re.search(pat,plain)
+            if m: print(tag,u,' '.join(plain[max(0,m.start()-45):m.end()+52].split()))
+           for p in re.findall('<p[^>]*>(.*?)</p>',s,re.S):
+            p=re.sub(r'\s+|<[^>]+>','',p)
+            if len(p)>=85:dups[p].add(u)
+          for p,us in sorted(dups.items(),key=lambda x:-len(x[1]))[:16]:print('dups',len(us),sorted(us)[:7],p[:60])
+          print('PASS screening',len(urls),t)
+          PY
+          
