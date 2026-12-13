@@ -1,0 +1,43 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-time-1213-livecheck]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          for attempt in {1..45}; do
+            if curl -fsS "https://iwata-monogatari.net/?fga_internal=1&rt=$RANDOM" | grep -q 'iwata-ratings.js?v=1213time'; then break; fi
+            sleep 8
+          done
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "0c549e006d1aea8d2d7fe4a087259d40f2caff89"
+          npm install --prefix /tmp/iwata-browser --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          node <<'JS'
+          const {chromium}=require('/tmp/iwata-browser/node_modules/playwright-core');
+          (async()=>{
+          const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+          try{
+           const p=await browser.newPage();
+           await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.host!=='iwata-monogatari.net'||['image','font','media'].includes(r.request().resourceType()))return r.abort();return r.continue()});
+           for(const path of ['/','/m015','/enshu/','/yomu/','/c019','/c034','/search/','/c001','/r046','/matsuri','/blog/20261213-iwata-kaneko-soroban-yomikata/','/chimei/','/s011']){
+           await p.goto('https://iwata-monogatari.net'+path+'?fga_internal=1&rt='+Date.now(),{waitUntil:'domcontentloaded'});
+           const clock=p.locator('[data-iwata-time]');
+           await clock.waitFor({state:'visible',timeout:10000});
+           for(const width of [390,1366]){
+           await p.setViewportSize({width,height:860});
+           const b=await clock.boundingBox();
+           if(!b||b.x<0||b.x+b.width>width+1||b.height<10)throw Error(path+' '+JSON.stringify(b));
+           }
+           console.log('PASS',path,await clock.innerText());
+           }
+          }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
