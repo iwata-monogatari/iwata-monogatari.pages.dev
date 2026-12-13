@@ -1,0 +1,101 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-crosscheck-1213-1349']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: cb69dbeece182d25a4361823fa91ce3ffd5d95f0
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          git fetch --quiet --depth=1 origin "refs/heads/review/iwata-crosscheck-1213-1349"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git show FETCH_HEAD:.github/iwata-corrections.patch | git apply --whitespace=nowarn -
+          python scripts/pillar_guard.py
+          python scripts/build_blog.py --check
+          npm run build
+          node tools/sync-knowledge-count.mjs --check
+          npm run release:stamp
+          npm run release:check
+          npm run guard
+          npm run search:test
+          npm run sitemap:check
+          python scripts/build_blog.py --check
+          git add --all
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess, json, pathlib
+          from pathlib import Path
+          diff = subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().strip('\0').split('\0')
+          allowed = set(["01001-mitsuke.html","01002-nakaizumi.html","01003-mikuriya.html","01003-mikuriya/index.html","01004-toyoda.html","01005-nanbu.html","01005-nanbu/index.html","01006-koyo.html","01006-koyo/index.html","01007-ryuyo.html","01007-ryuyo/index.html","01008-fukude.html","01008-fukude/index.html","01009-toyooka.html","01009-toyooka/index.html","assets/img/article-guides/u006.svg","assets/img/content-brushup/u006-second.svg","assets/js/iwata-ratings.js","c009.html","c010.html","c020.html","c033.html","c095.html","c097.html","data/pages.json","f029.html","guide/index.html","index.html","k046.html","k056.html","k062.html","k075.html","m018.html","m123.html","m140.html","n053.html","oishi-ronko/042/index.html","oishi-ronko/055/index.html","oishi-ronko/095/index.html","oishi-ronko/225/index.html","oishi-ronko/255/index.html","r037.html","s024.html","scripts/pillar-lock.json","t021.html","t043.html","theme.html","tokushu.html","u006.html","u011.html","u013.html","u014.html","u016.html","u017.html","u036.html","y013.html"])
+          allowed.update('blog/index.html feed.xml sitemap.xml data/new-articles.json updates.html c034.html data/release-guard.json'.split())
+          unknown = [n for n in diff if n not in allowed and not n.startswith(('data/search/','search/','data/saguchi-related'))]
+          # Stage inherited navigation only where the entire remaining document is identical.
+          import re
+          def main_text(path):
+              return subprocess.check_output(['git','show','HEAD:'+path]).decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
+          strip_header = lambda s: re.sub(r'<header class="gh-site"[^>]*>.*?</header>', '<header class="gh-site"></header>', s, count=1, flags=re.S)
+          nav = Path('partials/header.html').read_text().strip()
+          inherited=[]; unchanged=[]; other=[]
+          for n in unknown:
+              old=main_text(n)
+              now=Path(n).read_text(encoding='utf-8-sig')
+              if old == now:
+                  unchanged.append(n)
+              elif False and n.startswith('enshu/') and n.endswith('/index.html') and nav in now and strip_header(old)==strip_header(now):
+                  inherited.append(n)
+              elif n in ('data/enshu-learning.json','data/new-articles-discovered.json') and json.loads(old)==json.loads(now):
+                  unchanged.append(n)
+              elif n == 'data/new-articles-discovered.json' and sorted(json.loads(old),key=lambda x:json.dumps(x,sort_keys=True))==sorted(json.loads(now),key=lambda x:json.dumps(x,sort_keys=True)):
+                  unchanged.append(n)
+              else:
+                  other.append(n)
+          print('Checked generated navigation',len(inherited),'no other body changes. Retain original formatting',len(unchanged))
+          if unchanged:
+              subprocess.check_call(['git','restore','--source=HEAD','--staged','--worktree','--',*unchanged])
+          print('Non-navigation differences that require review',len(other),other[:30])
+          for n in other[:3]:
+              d=subprocess.check_output(['git','diff','--cached','--ignore-space-at-eol','--',n]).decode(errors='replace')
+              print(n, d[:500])
+          assert not other, other[:6]
+          old = json.loads(subprocess.check_output(['git','show','HEAD:data/blog-posts.json']))['posts']
+          posts = json.loads(Path('data/blog-posts.json').read_text())['posts']
+          assert [b['slug'] for b in posts]==[b['slug'] for b in old]
+          assert all(Path('blog/'+p['slug']+'/index.html').exists() for p in posts)
+          for k in ['index.html','partials/header.html','yomu/index.html','c019.html','enshu/index.html']:
+              data = Path(k).read_text()
+              assert '掲載判定前の原稿' not in data and 'proof-only">' not in data
+          print('Articles retained',len(posts),'eligible stories',Path('yomu/index.html').read_text().count('class="story"'))
+          print('Candidate generation',json.loads(Path('data/release-guard.json').read_text())['generation'])
+          PY
+          npm run release:check
+          npm run search:check
+          python scripts/pillar_guard.py
+          git diff --cached --name-only | grep -v -E '^(data/search/|search/)'
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '田原村・南御厨村と東脇の記述を紙面に合わせ、佐口目録と掲載画像の根拠を区別'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-crosscheck-1213-1349
+          echo "candidate $(git rev-parse HEAD)"
