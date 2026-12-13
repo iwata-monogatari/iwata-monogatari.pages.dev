@@ -45,3 +45,4 @@ jobs:
               print(path,[(w,page.count(w)) for w in words])
               assert all(w in page for w in words)
           PY
+          echo "Yomu preflight"
