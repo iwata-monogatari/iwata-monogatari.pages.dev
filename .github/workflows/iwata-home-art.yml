@@ -1,0 +1,86 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-art-1213-01']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: fe2dd024285902cf8dc780df5b7976bde1c11bd5
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('index.html')
+          s=p.read_text()
+          assert s.count('class="p-n"')==3 and 'iwata-picture-doors' not in s
+          a=s.index('    <a href="/enshu/">',s.index('<nav class="p-doors"'))
+          b=s.index('  </nav>',a)
+          s=s[:a]+'''    <a href="/enshu/"><img class="door-art" src="/assets/emaki/934051a5076a-main-720.webp" alt="" width="720" height="480"><span class="p-t"><strong><span aria-hidden="true">💬</span> 遠州弁</strong><span>「じゅるい」って、どんな道？</span></span></a>
+              <a href="/c019"><img class="door-art" src="/saguchi/img/hk-3.jpg" alt="明治42年の引札（佐口行正氏所蔵）" width="500" height="344"><span class="p-t"><strong><span aria-hidden="true">🖼️</span> 佐口行正コレクション</strong><span>引札・絵葉書・祭りの写真など336点</span></span></a>
+              <a href="/yomu/"><img class="door-art" src="/assets/emaki/0e1dfc5b3aea-main-720.webp" alt="" width="720" height="480"><span class="p-t"><strong><span aria-hidden="true">📖</span> 磐田を読む</strong><span>豊田橋の図と、郡誌のことば</span></span></a>
+          '''+s[b:]
+          s=s.replace('</head>','''<style id="iwata-picture-doors">
+          .p-front .p-doors>a{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}
+          .p-front .door-art{display:block;width:100%;height:clamp(155px,16vw,205px);object-fit:cover;object-position:50% 28%}
+          .p-front .p-doors>a:nth-child(2) img{object-position:center 40%}
+          .p-front .p-doors .p-t{padding:14px 16px 18px;min-width:0}
+          .p-front .p-doors .p-t strong{margin:0 0 5px;white-space:normal;text-wrap:balance;line-height:1.45}
+          .p-front .p-doors .p-t>span{letter-spacing:0;color:#41554d}
+          .home-index.home-short #districts .district-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+          .home-index.home-short #districts .district-links>a{display:block;overflow:hidden;padding:0 0 8px;background:#fffdf7;border-radius:6px;text-align:center}
+          .home-index.home-short #districts .district-links a img{display:block;position:static;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;margin:0 0 7px;opacity:1;filter:none}
+          .home-index.home-short #districts .district-name{display:block;margin:0;line-height:1.65;text-decoration:none}
+          @media(max-width:780px){
+          .p-front .p-doors>a{display:grid;grid-template-columns:clamp(90px,28vw,170px) minmax(0,1fr);align-items:center;gap:12px;padding:9px 0}
+          .p-front .p-doors .door-art{height:clamp(80px,22vw,109px);border-radius:4px;object-position:32% center}
+          .p-front .p-doors .p-t{padding:0 5px 0 0}
+          .p-front .p-doors .p-t strong{font-size:calc(clamp(16px,4.4vw,21px) + var(--pillar-text,1rem) - 1rem);text-wrap:pretty}
+          .p-front .p-doors .p-t>span{font-size:calc(.86 * var(--pillar-text,1rem));line-height:1.45}
+          .home-index.home-short #districts .district-links{gap:8px}
+          .home-index.home-short #districts .district-links a img{aspect-ratio:1.36;height:auto;margin-bottom:4px}
+          .home-index.home-short #districts .district-links>a{padding-bottom:4px}
+          }
+          </style>
+          </head>''').replace('<h2>住んでいる地区から探す</h2>','<h2><span aria-hidden="true">🗺️</span> 地区から探す</h2>')
+          assert s.count('class="door-art"')==3 and s.count('id="iwata-picture-doors"')==1
+          for src in re.findall(r'<img class="door-art" src="([^"]+)"',s):
+              assert Path(src[1:]).stat().st_size>1000
+          p.write_text(s)
+          PY
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          git add index.html data/release-guard.json
+          git diff --cached --stat
+          git diff --exit-code
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'トップの三つの入口に挿絵と絵文字を添え、九地区の絵を再表示'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-art-1213-01
+          echo "candidate $(git rev-parse HEAD)"
