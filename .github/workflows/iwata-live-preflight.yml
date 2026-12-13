@@ -15,12 +15,23 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: fe2dd024285902cf8dc780df5b7976bde1c11bd5
+          EXPECTED_MAIN: 0792db1895bf470595567cfb3e965ed7a3105eb3
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --depth 1 --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git live
           cd live
+          python - <<'PY'
+          import sys,time
+          sys.path.insert(0,'scripts')
+          from release_guard import fetch_live_text
+          for i in range(28):
+              s=fetch_live_text('/',str(time.time_ns()))
+              if 'iwata-picture-doors' in s: break
+              time.sleep(12)
+          assert s.count('class="door-art"')==3 and all(x in s for x in ['💬','🖼️','📖','🗺️'])
+          print('Illustrated home is live')
+          PY
           npm run check-live-sync
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
           echo "source $EXPECTED_MAIN"
@@ -34,4 +45,3 @@ jobs:
               print(path,[(w,page.count(w)) for w in words])
               assert all(w in page for w in words)
           PY
-          echo "Check homepage illustrations"
