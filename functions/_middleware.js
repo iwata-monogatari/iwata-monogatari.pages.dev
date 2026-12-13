@@ -193,6 +193,34 @@ async function onRequestOriginal(context) {
     .transform(response));
 }
 
+// Pages serves the repository root. Keep editorial records out of the
+// public asset handler, including on preview hosts and for HEAD requests.
+function isEditorialPath(url) {
+  let path;
+  try {
+    path = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return true;
+  }
+  const parts = [];
+  for (const segment of path.replaceAll("\\", "/").split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") parts.pop();
+    else parts.push(segment);
+  }
+  const key = parts.join("/");
+  return /^(?:docs|work|publication-records|research|scripts|tools|tests)(?:\/|$)/i.test(key)
+    || /^[^/]+\.md$/i.test(key)
+    || /^rename-plan(?: \(\d+\))?\.json$/i.test(key)
+    || /^data\/(?:chimei-handoff|enshu-[\w-]+-review|enshu-photo-plan|content-quality-exemptions|quality-round\d+|svg-redesign-[\d-]+)\.json$/i.test(key);
+}
+
 export async function onRequest(context) {
+  if (isEditorialPath(context.request.url)) {
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
+    });
+  }
   return withNetwork(context, () => onRequestOriginal(context));
 }

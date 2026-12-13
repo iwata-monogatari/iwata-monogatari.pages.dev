@@ -11,6 +11,19 @@ global.HTMLRewriter=class{constructor(){hooks ??= new Map()}on(selector,hook){ho
  const refreshes=[];
  global.fetch=async url=>{refreshes.push(String(url));return Response.json(snapshot)};
  const {onRequest,publicFooterHtml}=await import(fileUrl('functions/_middleware.js'));
+ for(const path of [
+   '/docs/reading-review-claims-20261213.json?download=1','/docs/reading-review-20261213.md',
+   '/work/bunkazai-157/completed-pages.csv','/research/T044.md','/publication-records/20261027-recovery/design.json',
+   '/pages-ledger.md','/scripts/pillar-lock.json','/tests/search-cases.json','/data/enshu-new-source-review.json',
+   '/data/chimei-handoff.json','/data/quality-round4.json','/rename-plan%20(4).json','/%64ocs/reading-review-claims-20261213.json'
+ ]) {
+   for(const method of ['GET','HEAD']){
+     const response=await onRequest({request:new Request('https://iwata-monogatari.net'+path,{method}),next:()=>assert.fail(path)});
+     assert.equal(response.status,404,path);
+     assert.equal(response.headers.get('Cache-Control'),'no-store');
+     assert.equal(await response.text(),'');
+   }
+ }
  assert.equal(publicFooterHtml('<a href="https://temple.atawi.link/?fga_internal=1&amp;utm_source=iwata#top">寺</a>'), '<a href="https://temple.atawi.link/?utm_source=iwata#top">寺</a>');
  assert.equal(publicFooterHtml('<a href="/local/?other=1">通常</a>'), '<a href="/local/?other=1">通常</a>');
  assert.equal(publicFooterHtml(null),null);
@@ -33,5 +46,11 @@ global.HTMLRewriter=class{constructor(){hooks ??= new Map()}on(selector,hook){ho
  assert.equal((await request('/','text/html','abc.iwata-monogatari.pages.dev')).headers.get('X-Robots-Tag'),'noindex');
  const redirect=await request('/c056','text/html','iwata-monogatari.pages.dev');assert.equal(redirect.status,301);assert.equal(redirect.headers.get('Location'),'https://iwata-monogatari.net/c056');
  assert.deepEqual(refreshes,[SOURCE]);
+ for(const path of ['/data/pages.json','/data/new-articles.json','/data/saguchi-shiryo.json',
+   '/data/enshu-gunshi-corpus.json','/enshu/research/','/downloads/enshu-karuta-134.pdf','/assets/pillars/catalogue.js']){
+   const res=await request(path,'application/octet-stream');
+   assert.equal(res.status,200,path);
+   assert.equal(await res.text(),'original',path);
+ }
  console.log('Middleware passed: query referrer suppression, manifest/hashed/UI cache, no search reactions, existing D1 footer SELECT and article behavior, preview noindex/domain redirect. No DB writes.');
 })().catch(error=>{console.error(error);process.exitCode=1});
