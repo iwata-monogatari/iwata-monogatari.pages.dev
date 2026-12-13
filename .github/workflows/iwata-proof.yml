@@ -137,9 +137,11 @@ jobs:
                           h=re.sub(r'("url": "'+id+r'\.html"[^{}]*?"updated_at": )"[^"]*"',r'\g<1>"2026-12-13"',h)
                   h=re.sub(r'(<a href="/'+id+r'"><span class="im-related-t">)[^<]*(</span><span class="im-related-d">)[^<]*',lambda m:m[1]+title+m[2]+desc,h)
               h=h.replace('南御厨村の誕生 ── 明治27年、南部平野への展開と独立村落の生活圏',info['u016'][0]).replace('和口の河川合流点に拓かれた「和の口」の民俗と治水へ','和口の地名と太田川へ')
+              h=h.replace('御厨村の分立と再編（明治27年）の自立の道へ','御厨村と南御厨村の二つの役場へ')
               if h!=read(p):
                   print('REVISED',p)
-                  change(p,h)
+                  if p=="c034.html":save(p,h) # generated index checked by search:check
+                  else:change(p,h)
           save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
 
           PY
