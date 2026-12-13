@@ -107,7 +107,7 @@ jobs:
               head=re.sub('(<meta property="og:description" content=")[^"]+',r'\g<1>'+desc,head)
               head=re.sub(r'("dateModified":\s*")[0-9-]+',r'\g<1>2026-12-13',head)
               head=head.replace(a[295],'  <h1>'+title.replace(' ── ','<br>── ')+'</h1>')
-              new=head+'\n</div>\n<article class="article">\n<p class="lead">'+lead+'</p>\n'+a[302]+'\n'+body.replace('<h2>',fig+'\n<h2>',1)+'\n<p data-nosnippet><strong>2026年12月13日 訂正</strong>　'+note+'</p>\n'+'\n'.join(a[394:427])+'\n<h3>出典と確認箇所</h3><ul>'+refs+'</ul>\n'+'\n'.join(a[436:])+'\n'
+              new=head+'\n</div>\n<article class="article">\n<p class="lead">'+lead+'</p>\n'+a[302]+'\n'+re.sub(r'<h2>(.*?)</h2>\s*<p>',r'<p><strong>\1</strong>　',body.replace('<h2>駅の所在地',fig+'\n<h2>駅の所在地').replace('<h2>五年後',fig+'\n<h2>五年後'))+'\n<p data-nosnippet><strong>2026年12月13日 訂正</strong>　'+note+'</p>\n'+'\n'.join(a[394:427])+'\n<h3>出典と確認箇所</h3><ul>'+refs+'</ul>\n'+'\n'.join(a[436:])+'\n'
               new=new.replace('御厨駅と現代の御厨の歴史名標へ','御厨駅の開業へ').replace('南御厨村の誕生（明治27年）の独立生活圏へ','南御厨村の八大字へ')
               change(p,new)
           for p in ['c010.html','s023.html','m177.html','u013.html']:
@@ -118,7 +118,7 @@ jobs:
               if p=='s023.html':
                   h=re.sub(r'<p><strong>於保地区 ── 大池.*?</p>','<p><strong>於保村の役場は大原に。</strong> 明治22年（1889年）、下之郷村、浜部村、大原村、五十子村などが合併し、於保村が生まれた。役場は大原に置かれた（'+book+'、214頁上段）。</p><p data-nosnippet>2026年12月13日訂正　旧稿は於保村が南御厨村から分かれたとした。於保村の成立は、南御厨村ができる明治27年より5年早い。</p>',h)
               if p=='m177.html':
-                  h=re.sub(r'<p><strong>天保10年の買人馬。</strong>.*?</p>','<h2>「約6,100人分」はどう計算したのか</h2><p>天保10年（1839年）、見付宿の助郷が雇った人足は約6,100人分。『東海道遠州見付宿』231頁の表には、この数字を求める手がかりがある。</p><div style="padding:1em;background:#f5f1e6;color:#273e36;text-align:center"><strong>上り100文　下り72文</strong><br>（100文 ＋ 72文）÷ 2 ＝ 86文</div><p>人足一人分の賃銭は、上りと下りで違った。そこで、年間に払った人足賃を、二つの平均である86文で割っている。こうして求めたのが延べ約6,100人分だ。同じ人が何度も働いたかどうかは、この表からは分からない。</p><p>馬も賃銭から換算しており、年間で約1,100疋分になる。</p><details><summary>📖 計算の出典</summary>田中友次郎編著『東海道遠州見付宿』1974年、第六章231頁の表「人足賃」欄、表の注と左側の本文。助郷の原帳は未確認。</details>',h)
+                  h=re.sub(r'<p><strong>天保10年の買人馬。</strong>.*?</p>','<p><strong>「約6,100人分」はどう計算したのか。</strong>　天保10年（1839年）、見付宿の助郷が雇った人足は約6,100人分。『東海道遠州見付宿』231頁の表には、この数字を求める手がかりがある。</p><div style="padding:1em;background:#f5f1e6;color:#273e36;text-align:center"><strong>上り100文　下り72文</strong><br>（100文 ＋ 72文）÷ 2 ＝ 86文</div><p>人足一人分の賃銭は、上りと下りで違った。そこで、年間に払った人足賃を、二つの平均である86文で割っている。こうして求めたのが延べ約6,100人分だ。同じ人が何度も働いたかどうかは、この表からは分からない。</p><p>馬も賃銭から換算しており、年間で約1,100疋分になる。</p><details><summary>📖 計算の出典</summary>田中友次郎編著『東海道遠州見付宿』1974年、第六章231頁の表「人足賃」欄、表の注と左側の本文。助郷の原帳は未確認。</details>',h)
               if p=='u013.html':
                   h=re.sub(r'<p[^>]*>「和口」の和を、融和.*?</p>',lambda m:m[0].split('>')[0]+'>「和口」の「わ」は、川が描いた曲がりを指すのでしょうか。熊切正次は、太田川の古い流れに目を向けました。</p>',h)
                   h=re.sub(r'<p[^>]*>本稿は『磐田ことはじめ』175〜176頁.*?</p>','<p class="lead">太田川の右岸にある和口。町内の記録には、川の曲がりからついたという地名の話と、阿弥陀堂の鐘をめぐる言い伝えが残っています。</p>',h)
