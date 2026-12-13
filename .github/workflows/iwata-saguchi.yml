@@ -1,0 +1,210 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-saguchi-1213-d']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: 21be5098064e8aab59b6f794c1fc78f133b3ed45
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import json,re,hashlib
+          def read(p):return Path(p).read_text(encoding='utf-8')
+          def save(p,s):Path(p).write_text(s,encoding='utf-8')
+          def sha(s):return hashlib.sha256(s.encode()).hexdigest()
+          lock='scripts/pillar-lock.json'
+          reg=json.loads(read(lock))
+          def change(p,s):
+            for group in reg.values():
+              if p in group:
+                assert sha(read(p))==group[p],p
+                group[p]=sha(s)
+            save(p,s)
+
+          from collections import defaultdict
+          import xml.etree.ElementTree as ET
+          items=json.loads(read('data/saguchi-shiryo.json'))['items']
+          groups=defaultdict(list)
+          for i in items:
+              if i['img']:groups[hashlib.sha256(Path(i['img']).read_bytes()).hexdigest()].append(i['id'])
+          dups=[ids for ids in groups.values() if len(ids)>1]
+          assert len(groups)==322 and len(dups)==11 and sum(map(len,dups))==24 and len(items)==336
+          p='assets/pillars/catalogue.js'
+          h=read(p)
+          notes={
+          '20':'山中の建物や道を描いた光明山の絵図。外包と中身を別々には確認できません。',
+          '37':'一新講社の表紙には「明治三十二年改正」。ts-38 の明治36年版の表紙は確認できません。',
+          '41':'「光明電氣鐵道」「沿線案内」の文字と、山の鳥居、手前を走る列車。中綴じの別の面は確認できません。',
+          '43':'松の枝と波を配した黄色い面に「濱松鐵道案内」の縦書き。中綴じや発行日をこの面からは確認できません。',
+          '50':'山並みと川を横長に描いた鳥瞰図。この一面だけでは、目録の「1」「2」「中綴じ」の違いは分かりません。',
+          '66':'川と橋を描いた豊田橋の架設図。ts-67 の「豊田橋架設仕様帳」の本文は写っていません。',
+          '72':'茶色い表紙の中央に縦長の題簽（書名を記した紙）があります。目録には異なる寸法が載っています。',
+          '79':'『向笠青年』創刊号の表紙に明治40年8月25日発行とあります。ts-80 に記載の明治43年発行の号は確認できません。',
+          '82':'細かな文字と罫線で区切られた紙面。二つの目録番号で寸法が異なりますが、画像は一面です。',
+          '84':'緑の地に赤い服の人物と「別珍 コール天 のはなし」の文字。右側に「いつから」「なにから」「どうして」と並びます。',
+          '87':'左に表題と色刷りの地図、右に写真と説明文が並ぶ横長の案内。目録の寸法は末尾の数値が異なります。'}
+          assert set('ts-'+k for k in notes)==set(v[0] for v in dups)
+          h=h[:h.index('  // These sets')]+"""  // File identities checked against the published catalogue. This does not identify physical originals.
+            const observations="""+json.dumps({'ts-'+k:v for k,v in notes.items()},ensure_ascii=False)+""";
+            const shared=new Map(), rows=new Map();
+            for(const ids of """+json.dumps(dups)+""")for(const id of ids)shared.set(id,ids);
+            function imageAlt(item){
+              const ids=shared.get(item.id);
+              return ids ? observations[ids[0]].split('。')[0] : item.name;
+            }
+            function annotate(item){
+              byId('lbImg').alt=imageAlt(item);
+              const note=byId('catNote'),warning=byId('catShared'),ids=shared.get(item.id);
+              note.textContent=item.note||'';note.hidden=!item.note;
+              warning.replaceChildren();warning.hidden=!ids;
+              byId('lbFullImage').textContent=ids?'共用画像を拡大（別タブ）':'画像を大きく見る（別タブ）';
+              if(!ids)return;
+              const observed=document.createElement('p');
+              observed.textContent='画像で見えるもの　'+observations[ids[0]];
+              warning.append(observed);
+              const head=document.createElement('strong');
+              head.textContent='同じ画像を使う目録 '+ids.length+'件';
+              warning.append(head);
+              for(const id of ids){
+                const row=rows.get(id),line=document.createElement('div');
+                line.textContent=[id===item.id?'▶ '+id:id,row.name,row.era,row.size].filter(Boolean).join(' ／ ');
+                line.style.cssText='border-top:1px solid #b4afa4;margin-top:5px;padding:6px 0;line-height:1.6;font-weight:'+(id===item.id?'700':'400');
+                warning.append(line);
+              }
+            }
+          """+h[h.index('  const clean'):]
+          h=h.replace("    const counts = countValues", """    for(const item of items) rows.set(item.id,item);
+              const state=byId('catImageState');
+              state.onchange=()=>{clearTextHash();render()};
+              for(const key of ['single','shared','none']){
+                const option=state.querySelector('option[value="'+key+'"]');
+                option.textContent+='（'+items.filter(item=>imageState(item)===key).length+'）';
+              }
+              function imageState(item){return !item.img?'none':shared.has(item.id)?'shared':'single'}
+              const counts = countValues""")
+          h=h.replace('view = items.filter((item, idx) =>','view = items.filter((item, idx) =>\\n        (!state.value || state.value===imageState(item)) &&'.replace('\\n','\n')).replace('!query.value && category.value === all','!query.value && !state.value && category.value === all').replace('    query.value = id;',"""    byId('catImageState').value='';
+              query.value = id;""")
+          h=h.replace('複数の項目で同じ画像を掲載','共用画像・目録を見比べる').replace('の画像と関連記事を開く','${shared.has(item.id) ? "の共用画像と目録の比較" : "の画像と関連記事"}を開く'.replace(chr(92),''))
+          change(p,h)
+          p='c019.html'
+          h=read(p)
+          h=h.replace('catalogue.js" defer','catalogue.js?v=1213c" defer').replace('<p id="catShared" class="cat-shared" hidden></p>','<div id="catShared" hidden style="text-align:left;font-size:.94em;line-height:1.7"></div>').replace('<div class="subtabs" id="subtabs"','''<label style="display:flex;align-items:center;flex-wrap:wrap;gap:.5em;margin:.6em 0">画像の掲載状況<select id="catImageState" style="max-width:100%;width:auto;padding:.4em;border:1px solid #938b7d;background:white;color:#25453c"><option value="">すべて</option><option value="single">単独掲載</option><option value="shared">共用画像</option><option value="none">画像なし</option></select></label>
+              <div class="subtabs" id="subtabs"''')
+          start=h.index('    このページは、単なる画像')
+          end=h.index('  </details>',start)
+          fig=re.search('<figure class="im-emaki.*?</figure>',h[start:end],re.S)[0]
+          h=h[:start]+"""    この目録は佐口行正氏の所蔵史料を、ご本人の許可を得て紹介しています。史料を長年にわたって収集、整理し、公開にご協力くださった佐口氏に、心より御礼申し上げます。
+            </div>
+            <div class="sourcebox">
+              <p class="disclaimer"><strong>松風屋の引札に、日付が二つ。</strong>　<a href="#hk-33">松風屋熊太郎の引札</a>の目録には、明治25年11月11日印刷、同月13日出版とあります。<a href="#ts-76">見付の地図</a>も、昭和7年3月25日に印刷、30日に発行。どちらも紙に刷った日と、世に出した日が別々に記録されています。</p>
+          """+fig+"""
+              <p class="disclaimer"><strong>同じ表紙に二つの番号があるとき。</strong>　<a href="#ts-37">一新講社の目録</a>を開くと、表紙の右に「明治三十二年改正」と読めます。目録には明治36年改正の記録もありますが、掲載画像は同じです。二つの番号が同じ現物を指すかどうかは、この画像だけでは分かりません。</p>
+              <p class="disclaimer">2026年12月13日に目録336件と掲載ファイルを照合しました。画像のある335件のうち24件が11組の画像を共用しています。同じ内容のファイルを一つと数えると、掲載画像は322種類です。<a href="#hk-20">hk-20</a>は「スキャンせず」と記録されています。</p>
+            </div>
+          """+h[end:]
+          h=h.replace('など336点の史料目録','などを収めた全336件の史料目録').replace('ほか336点','ほか、目録336件')
+          change(p,h)
+
+          p='t006.html'
+          h=read(p)
+          h,n=re.subn(r'<figure>\s*<a href="c019#ts-67">.*?</figure>','',h,flags=re.S)
+          assert n==1
+          h=h.replace('href="c019#ts-66"','href="/c019#ts-66"').replace('豊田橋架設略面／明治十六年二月彫刻／地図・絵図','豊田橋架設略面（ts-66）／明治十六年二月彫刻')
+          z=h.index('</figure>',h.index('src="saguchi/img/ts-66.jpg"'))
+          h=h[:z]+'<p style="padding:.6rem;line-height:1.7">📖 <a href="/c019#ts-67" style="display:inline;text-decoration:underline">豊田橋架設仕様帳（ts-67）</a>は目録に明治十五年八月二十九日とあります。掲載画像は上の架設図と共通で、仕様帳の本文は写っていません。</p>'+h[z:]
+          change(p,h)
+          p='c020.html'
+          h=read(p).replace('alt="光明電気鉄道 沿線案内"','alt="光明電気鉄道沿線案内。鳥居のある山と、その手前を走る列車"').replace('のちに廃止された地域鉄道の姿を伝える貴重な記録','<a href="/c019#ts-41">ts-41</a> と <a href="/c019#ts-42">中綴じ（ts-42）</a> は共用画像です。中綴じの別の面は確認できません。')
+          h=h.replace('今は失われた鉄道の名が、当時の沿線案内のなかに生きている。地域鉄道の歴史もまた、これらの「紙片」に記録されているのです。','光明電気鉄道の案内で、列車はどこを走っているでしょう。左上の題字から山の斜面を下へたどると、絵の下のほうに小さな列車が見えます。右手の海や遠くの山までを、一枚の絵に収めた案内です。')
+          change(p,h)
+          p='s012.html'
+          h=read(p)
+          h=re.sub('<p class="lead">.*?</p>','<p class="lead">『万葉集』に出てくる「大乃浦」と、明治に生まれた於保村。二つの名を結びつける手がかりが、熊切正次『磐田ことはじめ』の「於保地区」にあります。</p>',h,count=1)
+          h=re.sub('<p>役場は大字大原に置かれ、村名については.*?</p>','''<p>役場が置かれたのは大原。村名の由来をたどると、熊切正次『磐田ことはじめ』214頁下段には、遠江守の桜井王と天皇が交わした歌が出てくる。</p>
+          <p><strong>歌に出てくる「大乃浦」。</strong>　『万葉集』巻八の1614番歌で、桜井王は初雁に思いを託して天皇に歌を贈った。続く1615番歌は聖武天皇の返歌。長い浜に波が寄せるという歌い出しに「大乃浦」の文字がある。</p>
+          <p>歌の注にあるのは、遠江国の海浜の名だという説明まで。熊切はこの浜を当地の海岸に結びつけている。歌だけで現在のどの浜にあたるかは決められない。</p>
+          <p>📖 奈良県立万葉文化館「万葉百科」で読む　<a href="https://manyo-hyakka.pref.nara.jp/db/detailLink?cls=db_manyo&amp;pkey=1614">桜井王の歌</a> ／ <a href="https://manyo-hyakka.pref.nara.jp/db/detailLink?cls=db_manyo&amp;pkey=1615">聖武天皇の返歌</a></p>
+          <p data-nosnippet>2026年12月13日訂正　遠江守・桜井王の名を誤って読み、天皇が地名を授けたと説明していた箇所を改めた。</p>''',h,count=1)
+          assert '桜井荘' not in h
+          change(p,h)
+          p='s023.html'
+          h=read(p)
+          h=h.replace('十一の集落がまとまった村','長野村をつくった十か村').replace('豊島・北島・新島・長須賀・刑部島といった、「島」の字を持つ大字の多さは、この土地が川の中州や砂州から始まったことを物語っている。','豊島、北島、新島、刑部島。いずれも「島」の字が付くが、名の由来は一つずつ確かめる必要がある。たとえば、<a href="/s009">新島の「島」は倉島村の名から取った</a>と『磐田ことはじめ』241頁にある。')
+          h=re.sub('<p>長野村は、性格の異なる十一.*?</p>','''<p>長野村をつくった村の名を『磐田ことはじめ』224頁上段から拾うと、小島・真光寺・野箱・白拍子・草崎・前野・新島・長須賀・刑部島・鮫島の十か村になる。</p>
+          <p>このうち新島は、明治9年に新居村と倉島村が一つになってできた村である。明治22年の合併を調べるときは新島村を一村と数える。さらに前の土地の記録をたどるときは、新居と倉島の両方の名が手がかりになる（同書241〜242頁）。</p>
+          <p data-nosnippet>2026年12月13日訂正　長野村の成立に加わった村の数を十一から十に訂正した。</p>''',h,count=1)
+          h=h.replace('天竜川下流の低地・砂丘地・於保庄・長野村の三つの旧村から整理','天竜・於保・長野の三地区から整理').replace('天竜地区・於保地区・長野地区という三つの旧村の重なりから、南部地区が磐田の生活圏として読める理由を読む。','天竜・於保・長野の三地区を、合併前の村名や川沿いの地名からたどります。').replace('天竜地区・於保地区・長野地区という三つの旧村の重なりから','天竜・於保・長野の三地区から').replace('天竜・於保・長野という三つの旧村のまとまり','天竜・於保・長野という三地区のまとまり')
+          change(p,h)
+          p='assets/img/quality-round4/s023-guide.svg'
+          h=read(p).replace('十一の集落がまとまった村','長野村をつくった十か村').replace('長野地区 ── 十一の集落','長野村をつくった').replace('がまとまった村','十か村')
+          ET.fromstring(h);assert '十一' not in h
+          change(p,h)
+          p='01003-mikuriya.html'
+          h=read(p).replace('和口を、太田川下流左岸の地形','和口を、太田川下流右岸の地形')
+          assert h!=read(p)
+          change(p,h)
+          save(lock,json.dumps(reg,ensure_ascii=False,separators=(',',':'))+'\n')
+
+          PY
+          node --check assets/pillars/catalogue.js
+          node --check yomu/browse.js
+          npm run build
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          npm run search:test
+          git add -A
+          git diff --cached --stat | tail -20
+          python - <<'PY'
+          import subprocess,json,re
+          from pathlib import Path
+          s=Path('yomu/index.html').read_text()
+          ids=json.loads(re.search(r'id="read-allow">(.*?)</script>',s)[1])
+          assert len(ids)==len(set(ids)) and len(ids)>400
+          m=json.loads(Path('data/search/manifest.json').read_text())
+          db=json.loads(Path(m['metadata'][1:]).read_text())
+          assert not set(ids)-{r['url'] for r in db['records']}
+          assert s.count('data-first=')==9
+          for p in ('index.html','c034.html','yomu/index.html'):
+              assert '掲載記事を再検証' in Path(p).read_text()
+          assert 'dia-deck' in Path('enshu/index.html').read_text()
+          print('YOMU',len(ids))
+          PY
+          python - <<'PY'
+          from pathlib import Path
+          for id,yes,no in [('s012','1615番歌','桜井荘'),('s023','長野村をつくった十か村','十一の集落'),('01003-mikuriya','和口を、太田川下流右岸','和口を、太田川下流左岸'),('c019','catImageState','単なる画像のギャラリー'),('t006','仕様帳の本文','ts-67.jpg'),('c020','中綴じの別の面','のちに廃止された地域鉄道の姿')]:
+              h=Path(id+'.html').read_text();assert yes in h and no not in h,id
+          PY
+
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '佐口史料の共用画像と目録を比較可能にし、於保・長野・和口の記述を訂正'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-saguchi-1213-d
+          echo "candidate $(git rev-parse HEAD)"
