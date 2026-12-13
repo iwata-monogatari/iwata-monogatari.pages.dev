@@ -35,7 +35,8 @@
   h3{font-family:"Shippori Mincho",serif;font-weight:600;font-size:17px;color:var(--sumi);margin:34px 0 12px;}
   table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--waku);margin:24px 0 30px;font-size:14.5px;}
   th,td{border:1px solid var(--waku);padding:10px 12px;vertical-align:top;line-height:1.75;}
-  th{background:#eef6fb;color:var(--matsu);white-space:nowrap;}
+  th{background:#eef6fb;color:var(--matsu);white-space:normal;}
+  @media(max-width:600px){table{table-layout:fixed;}th{width:38%;}th,td{overflow-wrap:anywhere;padding:9px;}}
   .refs{font-size:14px;color:var(--usuzumi);}
   .refs li{margin:0 0 6px 1.2em;line-height:1.8;}
   .related{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 8px;}

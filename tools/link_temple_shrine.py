@@ -12,6 +12,7 @@
   - <head> 内、script / style / noscript / svg / template
   - 既存の <a> の内側（リンクは入れ子にできない）
   - h1（ページ見出し）と <title>
+  - data-ts-no-link を付けた要素の内側（同名旧寺等の未同定箇所）
   - header / footer / nav と、Pages Functions が配信時に中身を差し替える
     section.article-policy[data-common] / section.local-property-note[data-common]
 """
@@ -96,7 +97,7 @@ def text_spans(html):
         if name in VOID or tag.rstrip().endswith("/>"):
             continue
         depth[name] += 1
-        is_common = bool(COMMON_SECTION.search(tag))
+        is_common = bool(COMMON_SECTION.search(tag)) or bool(re.search(r"\bdata-ts-no-link(?:\s|=|>)", tag))
         if is_common:
             common_depth += 1
         stack.append((name, is_common))
