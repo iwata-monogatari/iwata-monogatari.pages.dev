@@ -1,0 +1,113 @@
+name: Reading time verification
+on:
+  push:
+    branches: [iwata-reading-1213-canonical]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - run: |
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "0c549e006d1aea8d2d7fe4a087259d40f2caff89"
+          python - <<'PY'
+          from pathlib import Path
+          import json,hashlib
+          def edit(p,a,b):
+           f=Path(p)
+           h=f.read_text()
+           assert h.count(a)==1,(p,a)
+           f.write_text(h.replace(a,b))
+          p='tools/reading_stars.js'
+          s=Path(p).read_text()
+          s=s[:s.index(' const root=document.querySelector',s.index('function readingTime'))]+''' const minutes=get(here)?.[5];
+           if(!Number.isInteger(minutes)||minutes<1)return;
+          '''+s[s.index(" const clock=document.createElement"):]
+          s=''.join(l for l in s.splitlines(True) if 'clock.append(' not in l)
+          Path(p).write_text(s)
+          p='tools/build_reading_stars.py'
+          edit(p,'    stats[url]=','''    if not chars:
+                  raise ValueError('Empty reading body: '+url)
+              if not ('gh-site' in raw or 'iwata-ratings.js' in raw or '<h1' in raw):
+                  raise ValueError('No reading-time loader: '+url)
+              stats[url]=''')
+          edit(p,'assert len(result)==len(allowed)',"""assert len(result)==len(allowed)
+          # Every published reading, including newly approved ones, needs a time estimate.
+          for url in allowed:
+              if not isinstance(result[key(url)][5], int) or result[key(url)][5] < 1:
+                  raise ValueError('Incorrect reading time: '+url)""")
+          p='partials/header.html'
+          lock=Path('scripts/pillar-lock.json')
+          d=json.loads(lock.read_text())
+          def sha():return hashlib.sha256(Path(p).read_text().encode()).hexdigest()
+          assert d['related'][p]==sha()
+          edit(p,'iwata-ratings.js?v=1213time','iwata-ratings.js?v=1213read')
+          d['related'][p]=sha()
+          lock.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))+'\n')
+          edit('functions/_middleware.js','iwata-ratings.js?v=1213time','iwata-ratings.js?v=1213read')
+          PY
+          npm run build
+          npm run release:stamp
+          node --check assets/js/iwata-ratings.js
+          python scripts/pillar_guard.py
+          npm run search:test
+          npm run release:check
+          
+          git diff --stat
+          git diff --check -- tools/reading_stars.js functions/_middleware.js
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          f=[];m=[];old=[]
+          protected={e['path'] for e in json.load(open('data/release-guard.json'))['protected_urls']}
+          for p in Path('.').rglob('*.html'):
+           h=p.read_text(errors='ignore')
+           if p.parts[0]=='partials' or p.name.startswith('google') or re.search(r'<meta [^>]*http-equiv=["\x27]?refresh',h,re.I):continue
+           f.append(str(p))
+           if 'iwata-ratings.js' in h:old.append(str(p))
+           if not re.search(r'<header\b[^>]*\bgh-site\b',h) and 'iwata-ratings.js' not in h:m.append(str(p))
+           if '<h1' not in h:print('noh1',p)
+          Path('/tmp/iwata-pages.json').write_text(json.dumps(f))
+          assert all('<h1' in Path(p).read_text() for p in m)
+          assert all('im-foot' in Path(p).read_text() for p in protected.intersection(m))
+          print('PASS pages',len(f),'direct',len(old),'missing',len(m),m[:15])
+          PY
+          npm install --prefix /tmp/iwata-dom --ignore-scripts --no-audit --no-fund linkedom@0.18.12
+          node <<'JS'
+          const {parseHTML,NodeFilter}=require('/tmp/iwata-dom/node_modules/linkedom'),fs=require('fs');
+          const js=fs.readFileSync('assets/js/iwata-ratings.js','utf8');
+          const run=new Function('document','window','location','NodeFilter','Event',js);
+          const list=require('/tmp/iwata-pages.json');
+          const allowed=new Set(JSON.parse(fs.readFileSync('yomu/index.html','utf8').match(/id="read-allow">(.*?)<\/script>/)[1]));
+          let n=0;const found=new Set();
+          for(const p of list){
+           const {document,Event}=parseHTML(fs.readFileSync(p,'utf8'));
+           const pathname='/'+p.replace(/index\.html$/,'').replace(/\.html$/,'');
+           if(['/yomu/','/c034'].includes(pathname))for(const a of document.querySelectorAll('a[href]')){
+           const url=new URL(a.getAttribute('href'),'https://iwata-monogatari.net'+pathname);
+           Object.defineProperties(a,{pathname:{value:url.pathname},origin:{value:url.origin}});
+           }
+           const w={};run(document,w,{pathname,origin:'https://iwata-monogatari.net'},NodeFilter,Event);
+           const nodes=document.querySelectorAll('[data-iwata-time]');
+           const canonical=pathname.replace(/\/$/,'');
+           if(!allowed.has(canonical)&&!allowed.has(pathname)){if(nodes.length)throw Error(p);continue}
+           n++;found.add(allowed.has(pathname)?pathname:canonical);
+           if(nodes.length!==1||!(+nodes[0].dataset.iwataTime>0)||nodes[0].closest('[hidden],template'))throw Error(p);
+           if(['/', '/enshu/','/yomu/','/c019','/c034','/c001','/m015','/search/','/matsuri','/s011'].includes(pathname))console.log('PASS',pathname,nodes[0].textContent);
+          }
+          if(found.size!==allowed.size)throw Error(JSON.stringify([...allowed].filter(u=>!found.has(u))));console.log('PASS readings',found.size);console.log('PASS DOM',list.length,n,list.length-n)
+          JS
+          npm run guard
+          git add c034.html search data/search data/release-guard.json
+          git add tools/build_reading_stars.py functions/_middleware.js partials/header.html scripts/pillar-lock.json tools/reading_stars.js assets/js/iwata-ratings.js
+          git diff --name-only | head -30
+          git diff --exit-code --quiet
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '読了時間を磐田を読むの掲載記事に限定し、新規掲載時も自動検査'
+          echo candidate $(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/iwata-reading-candidate-1213-only
+          
