@@ -729,7 +729,29 @@ img{max-width:100%;display:block;}
 .home-short .season-promo{margin:0 0 24px;padding:24px 28px;background:#f3efe0;border:1px solid #d6ccb4;border-top:4px solid #7a5937;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}.home-short .season-promo .season-label{color:#78542f;font-size:.78rem;font-weight:700;letter-spacing:.08em;margin:0 0 6px}.home-short .season-promo h2{font-family:"Shippori Mincho",serif;font-size:clamp(1.4rem,3vw,1.8rem);line-height:1.5;margin:0 0 8px;border:0;padding:0}.home-short .season-promo p{margin:0;font-size:.9rem;line-height:1.8}.home-short .season-promo a{display:inline-block;border:1px solid #765837;color:#fffdf5;background:#765837;padding:12px 20px;border-radius:4px;text-decoration:none;font-size:.88rem;font-weight:700;white-space:normal}.home-short .season-promo a:hover{background:#503c29}.home-short .season-promo a:focus-visible{outline:3px solid #263e3b;outline-offset:4px}@media(max-width:640px){.home-short .season-promo{grid-template-columns:1fr;padding:20px;gap:16px}.home-short .season-promo a{width:100%;text-align:center}}
 </style>
 <link rel="stylesheet" href="/assets/css/enshu-home-banner.css?v=20261112c"><link rel="stylesheet" href="/assets/pillars/home.css">
-<script defer src="/assets/pillars/finder.js"></script></head><body class="home-index home-short"><a class="skip-link" href="#home-main">本文へ移動</a><header class="gh-site"><div class="gh-bar p-bar">
+<script defer src="/assets/pillars/finder.js"></script><style id="iwata-picture-doors">
+.p-front .p-doors>a{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}
+.p-front .door-art{display:block;width:100%;height:clamp(155px,16vw,205px);object-fit:cover;object-position:50% 28%}
+.p-front .p-doors>a:nth-child(2) img{object-position:center 40%}
+.p-front .p-doors .p-t{padding:14px 16px 18px;min-width:0}
+.p-front .p-doors .p-t strong{margin:0 0 5px;white-space:normal;text-wrap:balance;line-height:1.45}
+.p-front .p-doors .p-t>span{letter-spacing:0;color:#41554d}
+.home-index.home-short #districts .district-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.home-index.home-short #districts .district-links>a{display:block;overflow:hidden;padding:0 0 8px;background:#fffdf7;border-radius:6px;text-align:center}
+.home-index.home-short #districts .district-links a img{display:block;position:static;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;margin:0 0 7px;opacity:1;filter:none}
+.home-index.home-short #districts .district-name{display:block;margin:0;line-height:1.65;text-decoration:none}
+@media(max-width:780px){
+.p-front .p-doors>a{display:grid;grid-template-columns:clamp(90px,28vw,170px) minmax(0,1fr);align-items:center;gap:12px;padding:9px 0}
+.p-front .p-doors .door-art{height:clamp(80px,22vw,109px);border-radius:4px;object-position:32% center}
+.p-front .p-doors .p-t{padding:0 5px 0 0}
+.p-front .p-doors .p-t strong{font-size:calc(clamp(16px,4.4vw,21px) + var(--pillar-text,1rem) - 1rem);text-wrap:pretty}
+.p-front .p-doors .p-t>span{font-size:calc(.86 * var(--pillar-text,1rem));line-height:1.45}
+.home-index.home-short #districts .district-links{gap:8px}
+.home-index.home-short #districts .district-links a img{aspect-ratio:1.36;height:auto;margin-bottom:4px}
+.home-index.home-short #districts .district-links>a{padding-bottom:4px}
+}
+</style>
+</head><body class="home-index home-short"><a class="skip-link" href="#home-main">本文へ移動</a><header class="gh-site"><div class="gh-bar p-bar">
   <a class="gh-brand" href="/"><span class="gh-logo">磐田物語<span class="gh-dot">。</span></span><span class="gh-sub">静岡県磐田市の地域史アーカイブ</span></a>
   <nav class="gh-menu gh-directory" aria-label="主要ナビゲーション">
     <a href="/enshu/">遠州弁</a><a href="/c019">佐口行正コレクション</a><a href="/yomu/">磐田を読む</a>
@@ -764,16 +786,16 @@ img{max-width:100%;display:block;}
     </figure>
   </section>
   <nav class="p-doors" aria-label="磐田物語の三つの入口">
-    <a href="/enshu/"><span class="p-n">01</span><span class="p-t"><strong>遠州弁</strong><span>雨上がりの道、なんて言う？</span><small>辞典と遊び　／　郡誌の記録</small></span><span aria-hidden="true" class="p-arrow">→</span></a>
-    <a href="/c019"><span class="p-n">02</span><span class="p-t"><strong>佐口行正コレクション</strong><span>昔の店の引札を、指先で拡大。</span><small>引札・絵葉書・祭礼写真など　336点</small></span><span aria-hidden="true" class="p-arrow">→</span></a>
-    <a href="/yomu/"><span class="p-n">03</span><span class="p-t"><strong>磐田を読む</strong><span>一つの問いから、資料の細部へ。</span><small>書籍・郷土資料をひらく</small></span><span aria-hidden="true" class="p-arrow">→</span></a>
+    <a href="/enshu/"><img class="door-art" src="/assets/emaki/934051a5076a-main-720.webp" alt="" width="720" height="480"><span class="p-t"><strong><span aria-hidden="true">💬</span> 遠州弁</strong><span>「じゅるい」って、どんな道？</span></span></a>
+    <a href="/c019"><img class="door-art" src="/saguchi/img/hk-3.jpg" alt="明治42年の引札（佐口行正氏所蔵）" width="500" height="344"><span class="p-t"><strong><span aria-hidden="true">🖼️</span> 佐口行正コレクション</strong><span>引札・絵葉書・祭りの写真など336点</span></span></a>
+    <a href="/yomu/"><img class="door-art" src="/assets/emaki/0e1dfc5b3aea-main-720.webp" alt="" width="720" height="480"><span class="p-t"><strong><span aria-hidden="true">📖</span> 磐田を読む</strong><span>豊田橋の図と、郡誌のことば</span></span></a>
   </nav>
   <div class="p-under"><a href="/chimei/">磐田の地名解説</a><a href="/c006?view=karuta">遠州弁かるた</a><a href="/c008">方言変換</a><a href="/c034">全記事一覧</a><a href="#new">更新履歴</a></div>
   <div class="p-utils"><div class="text-size" role="group" aria-label="文字サイズ"><span>文字サイズ</span><button type="button" data-text-size="standard" aria-pressed="true">標準</button><button type="button" data-text-size="large" aria-pressed="false">大</button><button type="button" data-text-size="largest" aria-pressed="false">特大</button></div><a href="/search/help/">記事の探し方</a></div>
   <span id="results"></span>
 </div>
 
-<section class="short-section" id="districts"><h2>住んでいる地区から探す</h2><div class="district-links">
+<section class="short-section" id="districts"><h2><span aria-hidden="true">🗺️</span> 地区から探す</h2><div class="district-links">
   <a href="/01001-mitsuke"><img src="/assets/emaki/4d7bbb094b94-main-720.webp" width="720" height="360" loading="lazy" decoding="async" alt=""><span class="district-name">見付</span><span class="district-detail">旧見付学校と宿場町</span></a>
   <a href="/01002-nakaizumi"><img src="/assets/emaki/f3fcf4cd6631-main-720.webp" width="720" height="360" loading="lazy" decoding="async" alt=""><span class="district-name">中泉</span><span class="district-detail">商家と駅前の町並み</span></a>
   <a href="/01003-mikuriya"><img src="/assets/emaki/49a2d0c0dee0-main-720.webp" width="720" height="360" loading="lazy" decoding="async" alt=""><span class="district-name">御厨</span><span class="district-detail">田園と御厨古墳群</span></a>
