@@ -106,6 +106,8 @@ def keywords(text):
 
 def build_index():
     ledger = load_ledger()
+    override_path = ROOT / "data" / "related-summary-overrides.json"
+    summary_overrides = json.loads(override_path.read_text(encoding="utf-8")).get("summaries", {}) if override_path.exists() else {}
     pages = {}
     for f in sorted(ROOT.glob("[a-z][0-9][0-9][0-9].html")):
         name = f.name
@@ -121,12 +123,13 @@ def build_index():
         districts = set(entry.get("district") or [])
         if not districts and prefix in PREFIX_DISTRICT:
             districts = {PREFIX_DISTRICT[prefix]}
-        summary = entry.get("summary") or desc
+        summary = summary_overrides.get(f.stem) or entry.get("summary") or desc
         pages[name] = {
             "file": f,
             "html": html,
             "title": title,
             "excerpt": summary,
+            "reviewed_summary": f.stem in summary_overrides,
             "themes": set(entry.get("themes") or []),
             "districts": districts,
             "prefix": prefix,
@@ -220,7 +223,7 @@ def render_section(items, pages):
     lis = []
     for name in items:
         p = pages[name]
-        excerpt = trim(p["excerpt"]) if p["excerpt"] else ""
+        excerpt = (p["excerpt"] if p.get("reviewed_summary") else trim(p["excerpt"])) if p["excerpt"] else ""
         d = (
             f'<span class="im-related-d">{esc(excerpt)}</span>' if excerpt else ""
         )

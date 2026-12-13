@@ -1,1 +1,1 @@
-export const ratingsVersion = "feaccc645de79e49";
+export const ratingsVersion = "45838517a7bd462d";
