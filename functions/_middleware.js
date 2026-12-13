@@ -137,6 +137,14 @@ async function onRequestOriginal(context) {
     el.before(reactionsHtml, { html: true });
   };
 
+  // Legacy layouts have no shared header. Load the same reading aid once.
+  let hasRatings = false;
+  let hasTitle = false;
+  function legacyTime() {
+    if (hasRatings || !hasTitle) return "";
+    hasRatings = true;
+    return '<script defer src="/assets/js/iwata-ratings.js?v=1213time"></script>';
+  }
   const siteFooter = protectLinks(withCultureSites(footerHtml));
   return withHostGuard(new HTMLRewriter()
     .on("a", {
@@ -144,15 +152,26 @@ async function onRequestOriginal(context) {
         if (searchContext) el.setAttribute("referrerpolicy", "origin");
       },
     })
+    .on('script[src^="/assets/js/iwata-ratings.js"]', { element() { hasRatings = true; } })
+    .on("h1", { element() { hasTitle = true; } })
+    .on("body", {
+      element(el) {
+        el.onEndTag(end => {
+          const aid = legacyTime();
+          if (aid) end.before(aid, { html: true });
+        });
+      },
+    })
     .on("header.gh-site", {
       element(el) {
+        hasRatings = true;
         el.setInnerContent(protectLinks(headerHtml), { html: true });
       },
     })
     .on("footer.im-foot", {
       element(el) {
         placeReactions(el);
-        el.setInnerContent(siteFooter, { html: true });
+        el.setInnerContent(siteFooter + legacyTime(), { html: true });
       },
     })
     .on("footer.chimei-footer", {
