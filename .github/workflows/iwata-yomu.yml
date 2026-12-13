@@ -1,0 +1,118 @@
+name: Iwata prepare checked site
+on:
+  push:
+    branches: ['review/iwata-yomu-1213-01']
+permissions:
+  contents: write
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_BASE: 0792db1895bf470595567cfb3e965ed7a3105eb3
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Confirm released articles on a fresh main
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch main https://github.com/iwata-monogatari/iwata-monogatari.pages.dev.git site
+          cd site
+          npm run check-live-sync
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+      - name: Integrate selected files and run release checks
+        working-directory: site
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json,re
+          p=Path('yomu/index.html')
+          s=p.read_text()
+          lock=Path('scripts/pillar-lock.json')
+          raw=lock.read_text()
+          old=hashlib.sha256(s.encode()).hexdigest()
+          assert old=='e7cd5c40bc94dec3426b708b6311383ec1fef67eafc7b967ad90b575c752ce0f' and raw.count(old)==1
+          s=s[:s.index('<p class="story-theme">')]+'''<h1 class="folio">磐田を読む</h1>
+          <a class="cover" href="/m015">
+          <img src="/assets/emaki/4fb4c6b04d8c-main-960.webp" width="960" height="640" fetchpriority="high" alt="白い校舎を見上げる子どもと、塔を指さす大人の挿絵">
+          <div><span class="tag">🏫 「見付の五階」の話</span>
+          <h2>旧見付学校、<br>最初は四階建て。</h2>
+          <p>明治8年の開校から8年。通う子どもが増え、二階の屋根裏を改造して、そこに三階をつくりました。</p>
+          <span class="go">校舎の歴史を読む　→</span></div></a>
+          <section class="shelf" aria-label="磐田のまちと暮らし">
+          <a href="/c055"><img src="/assets/emaki/6bbf7df18649-main-720.webp" width="720" height="480" alt="駅をたどって歩く人の挿絵"><div><span class="tag">🚃 光明電鉄</span><h2>新中泉から二俣町へ。<br>消えた鉄道の19駅</h2></div></a>
+          <a href="/matsuri-hadaka"><img src="/assets/emaki/3630ce20eec4-main-720.webp" width="720" height="480" alt="祭りに向けて綱を巻く人たちの挿絵"><div><span class="tag">🏮 見付天神裸祭</span><h2>浜垢離から鬼踊りへ。<br>祭りの八日間</h2></div></a>
+          <a href="/c009"><img src="/assets/emaki/934051a5076a-main-720.webp" width="720" height="480" alt="田のあぜで土地の話を聞く挿絵"><div><span class="tag">🗺️ 磐田の地名</span><h2>中泉、国府台、御厨。<br>地名の由来をたどる</h2></div></a>
+          </section>
+          <p class="source-note">挿絵は記事をもとに描いた創作画です。旧見付学校は増築後の姿です。</p>
+          <nav class="refs" aria-label="資料を調べる"><a href="/enshu/records/1244/#g1244-5adcfbdb">💬 郡誌で「うむす」を引く</a><a href="/enshu/records/">方言の記録一覧</a><a href="/c019">🖼️ 史料を店名・地名で探す</a></nav>
+          '''+s[s.index('<nav class="story-follow"'):]
+          s=s.replace('</head>','''<style>
+          .reading-page #contents{width:min(1120px,92%);padding:24px 0 46px;--red:#973e25}
+          #contents .folio{display:flex;align-items:center;gap:18px;margin:0 0 18px;font-size:clamp(1.5rem,3vw,2.15rem);letter-spacing:.12em}
+          .folio:before{content:"";background:var(--red);width:7px;height:1em}
+          .folio:after{content:"";border-top:1px solid #c6b99d;flex:1}
+          #contents .cover,#contents .shelf a{text-decoration:none;color:#173d32;display:grid}
+          #contents .cover{grid-template-columns:57% 1fr;background:#f1e9d7;align-items:center}
+          #contents img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+          #contents .cover div{padding:clamp(20px,3vw,46px)}
+          #contents .tag{font-weight:bold;color:var(--red);font-size:.91em;letter-spacing:.09em}
+          #contents .cover h2{font-size:clamp(1.9rem,3.4vw,3.1rem);line-height:1.42;margin:.35em 0}
+          #contents .cover p{font-size:var(--pillar-text,1rem);line-height:1.9;margin-bottom:1.2em}
+          #contents .go{display:inline-block;border-bottom:2px solid #9c4b30;padding-bottom:2px;font-weight:bold}
+          #contents .shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:30px 0 16px}
+          #contents .shelf a{align-content:start}
+          #contents .shelf img{margin-bottom:10px}
+          #contents .shelf h2{font-size:clamp(1.2rem,1.8vw,1.45rem);line-height:1.55;margin:.2em 0}
+          #contents a:hover h2,#contents a:focus-visible h2{color:var(--red);text-decoration:underline}
+          #contents a:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+          #contents .source-note{color:#515f56;font-size:.84rem}
+          #contents .refs{display:flex;flex-wrap:wrap;gap:8px 22px;border-top:1px solid #c6b99d;padding:18px 0}
+          @media(max-width:760px){
+          .reading-page #contents{padding-top:14px}
+          #contents .folio{margin-bottom:11px}
+          #contents .cover,#contents .shelf{grid-template-columns:1fr}
+          #contents .cover div{padding:15px 18px 20px}
+          #contents .cover h2{font-size:clamp(1.65rem,7.3vw,2.1rem);margin:.2em 0}
+          #contents .cover p{line-height:1.7;margin-bottom:.5em}
+          #contents .shelf{gap:14px;margin-top:20px}
+          #contents .shelf a{grid-template-columns:39% 1fr;align-items:center;gap:14px;border-bottom:1px solid #d9cfb9;padding-bottom:14px}
+          #contents .shelf img{margin:0;aspect-ratio:1.25}
+          #contents .shelf h2{font-size:1.08rem;line-height:1.45}
+          #contents .tag{font-size:.83rem}
+          }
+          </style>
+          </head>''').replace('磐田のことば、商店、地名を、書籍の該当ページや佐口行正コレクションの資料番号からたどります。','旧見付学校が五階建てになったわけ、光明電鉄の19駅、見付天神裸祭、磐田の地名の由来。挿絵から読みたい話を選べます。')
+          assert s.count('<img ')==4 and '豊田橋' not in s
+          for src in re.findall(r'<img src="([^"]+)"',s):
+              assert Path(src[1:]).stat().st_size>1000,src
+          for name in ['m015','c055','matsuri-hadaka','c009']:
+              assert Path(name+'.html').exists() and 'href="/'+name+'"' in s
+          p.write_text(s)
+          lock.write_text(raw.replace(old,hashlib.sha256(s.encode()).hexdigest()))
+          p=Path('index.html')
+          s=p.read_text().replace('豊田橋の図と、郡誌のことば','旧見付学校、光明電鉄、磐田の地名').replace('class="door-art" src="/assets/emaki/0e1dfc5b3aea','class="door-art" src="/assets/emaki/4fb4c6b04d8c')
+          assert '豊田橋' not in s and '旧見付学校、光明電鉄' in s
+          p.write_text(s)
+          PY
+          npm run release:stamp
+          npm run release:check
+          python scripts/pillar_guard.py
+          npm run guard
+          npm run search:check
+          npm run sitemap:check
+          git add index.html yomu/index.html scripts/pillar-lock.json data/release-guard.json
+          git diff --cached --stat
+          git diff --exit-code
+      - name: Save reviewed output on a new candidate branch only
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_BASE"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m '磐田を読むの巻頭に旧見付学校を据え、既存の読み物へ挿絵から案内'
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/candidate/iwata-yomu-1213-01
+          echo "candidate $(git rev-parse HEAD)"
