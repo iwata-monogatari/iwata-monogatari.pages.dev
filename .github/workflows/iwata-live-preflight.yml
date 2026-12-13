@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Check the current main branch against production
         env:
-          EXPECTED_MAIN: 0792db1895bf470595567cfb3e965ed7a3105eb3
+          EXPECTED_MAIN: f05e425c72924ffec455859af472a97e419b50d6
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
@@ -25,12 +25,18 @@ jobs:
           import sys,time
           sys.path.insert(0,'scripts')
           from release_guard import fetch_live_text
-          for i in range(28):
+          for i in range(40):
               s=fetch_live_text('/',str(time.time_ns()))
-              if 'iwata-picture-doors' in s: break
+              if '旧見付学校、光明電鉄' in s: break
               time.sleep(12)
           assert s.count('class="door-art"')==3 and all(x in s for x in ['💬','🖼️','📖','🗺️'])
-          print('Illustrated home is live')
+          assert '豊田橋' not in s
+          y=fetch_live_text('/yomu/',str(time.time_ns()))
+          assert '最初は四階建て' in y and '豊田橋' not in y and y.count('<img ')>=4
+          for slug in ['m015','matsuri-hadaka','c055','c009']:
+              assert 'href="/'+slug+'"' in y
+              print(slug,fetch_live_text('/'+slug,str(time.time_ns())).split('<title>')[1].split('</title>')[0])
+          print('Illustrated Yomu verified')
           PY
           npm run check-live-sync
           test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
@@ -45,4 +51,3 @@ jobs:
               print(path,[(w,page.count(w)) for w in words])
               assert all(w in page for w in words)
           PY
-          echo "Yomu preflight"
