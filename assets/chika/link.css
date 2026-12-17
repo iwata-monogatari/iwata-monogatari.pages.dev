@@ -1,0 +1,14 @@
+/* トップから ATAWI 地価 の磐田市へ */
+.home-short .chika-band{display:grid;grid-template-columns:1fr 1.1fr;box-sizing:border-box;width:calc(100% - 56px);max-width:1160px;margin:24px auto;background:#fffdf5;border:1px solid #d6ccb4;border-top:4px solid #7a5937;border-radius:8px;overflow:hidden;text-align:left}
+.home-short .chika-band figure{position:relative;margin:0;min-height:290px}
+.home-short .chika-band figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
+.home-short .chika-band figcaption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:6px 12px;background:rgba(52,36,22,.82);color:#fff;font-size:12px;line-height:1.5;text-align:left}
+.home-short .chika-body{padding:26px}
+.home-short .chika-band h2{font-family:"Shippori Mincho",serif;font-size:clamp(1.5rem,3vw,2rem);line-height:1.5;margin:0 0 8px;padding:0;border:0}
+.home-short .chika-band p{margin:0 0 14px;font-size:1rem;line-height:1.8}
+.home-short .chika-band .chika-btn{display:inline-block;padding:12px 20px;background:#765837;color:#fffdf5;border-radius:4px;font-weight:700;text-decoration:none}
+.home-short .chika-band ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px;padding:0}
+.home-short .chika-band li{margin:0;padding:0}
+.home-short .chika-band li a{display:inline-block;min-height:44px;padding:8px 18px;background:#f3efe0;border:1px solid #d6ccb4;border-radius:4px;color:#5a3f24;font-weight:700;text-decoration:none}
+.home-short .chika-band small{font-size:12px;color:#6b5a45;display:block;line-height:1.6}
+@media(max-width:720px){.home-short .chika-band{grid-template-columns:1fr}.home-short .chika-band figure{min-height:200px}.home-short .chika-band{width:calc(100% - 32px)}.home-short .chika-body{padding:20px}}
