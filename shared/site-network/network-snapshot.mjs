@@ -291,6 +291,21 @@ export default {
       "title": "知る楽しさで、長くつながる",
       "sites": [
         {
+          "id": "atawi-nihonshi",
+          "name": "紡ぐATAWI日本史",
+          "url": "https://nihonshi.atawi.link/"
+        },
+        {
+          "id": "atawi-sekaishi",
+          "name": "紡ぐATAWI世界史",
+          "url": "https://sekaishi.atawi.link/"
+        },
+        {
+          "id": "atawi-rika",
+          "name": "観るATAWI理科",
+          "url": "https://rika.atawi.link/"
+        },
+        {
           "id": "atawi-math",
           "name": "ATAWI数学",
           "url": "https://math.atawi.link/"
