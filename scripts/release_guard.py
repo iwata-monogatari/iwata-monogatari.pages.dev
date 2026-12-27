@@ -468,12 +468,15 @@ def fetch_live_text(path_url, cachebust):
 
 
 def network_markup(entries):
-    """Render the checked-in public directory once per path, without fetching remote data."""
+    """Render only validated live and checked-in directory variants."""
     js = """
 import {readFileSync} from 'node:fs';
-import {renderDirectory} from './shared/site-network/network-directory.mjs';
+import {renderDirectory, validateDirectory, SOURCE} from './shared/site-network/network-directory.mjs';
+const response = await fetch(SOURCE, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(15000)});
+if (!response.ok) throw new Error('Directory HTTP ' + response.status);
+const directory = validateDirectory(await response.json());
 const paths = JSON.parse(readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify(paths.map(path => renderDirectory(undefined, {path}))));
+process.stdout.write(JSON.stringify(paths.map(path => [renderDirectory(directory, {path}), renderDirectory(undefined, {path})])));
 """
     paths = [live_url_for(entry["url"]) for entry in entries]
     try:
@@ -486,14 +489,52 @@ process.stdout.write(JSON.stringify(paths.map(path => renderDirectory(undefined,
         raise ReleaseGuardError(f"cannot render network navigation: {exc}") from exc
 
 
-def remove_network_markup(html, markup):
-    # Match only the exact pair inserted by withNetwork at the two closing tags.
-    # A changed directory, an extra block or any other body edit must still fail.
-    head = '<link rel="stylesheet" href="/_network-directory.css"></head>'
-    tail = markup + "</body>"
-    if not markup or html.count(head) != 1 or html.count(tail) != 1:
-        return html
-    return html.replace(head, "</head>", 1).replace(tail, "</body>", 1)
+def remove_network_markup(html, variants, source):
+    # Match a single exact rendering and the corresponding head insertion.
+    css = '<link rel="stylesheet" href="/_network-directory.css">'
+    head = source.partition("</head>")[0]
+    extra = ""
+    for rel, href in (("icon", "/favicon.ico"), ("apple-touch-icon", "/favicon-180.png")):
+        if not re.search(r"""<link\b[^>]*\brel=["']""" + rel + r"""["']""", head, re.I):
+            extra += f'<link rel="{rel}" href="{href}">'
+    for markup in variants:
+        tail = markup + "</body>"
+        if not markup or html.count(tail) != 1:
+            continue
+        for insertion in (css + extra, css):
+            pair = insertion + "</head>"
+            if html.count(pair) == 1:
+                return html.replace(pair, "</head>", 1).replace(tail, "</body>", 1)
+    return html
+
+
+def check_email_rendering(entry, live_html, variants):
+    """Verify the full unmodified release AND the canonical page with Cloudflare's display wrapper."""
+    url = live_url_for(entry["url"])
+    original = page_path_for_url(entry["url"]).read_text(encoding="utf-8")
+    addresses = re.findall(r"(?<![\w.+-])[\w.+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", original, re.ASCII)
+    wrapper = r'<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="[0-9a-f]+">\[email&#160;protected\]</a>'
+    if len(addresses) != 1 or len(re.findall(wrapper, live_html)) != 1:
+        return False
+    rendered = re.sub(wrapper, lambda _: addresses[0], live_html)
+    if content_sha256_text(rendered) != entry["content_sha256"]:
+        return False
+    # Take the deployment URL only from the successful production check for origin/main.
+    commit = subprocess.check_output(["git", "rev-parse", "origin/main"], cwd=ROOT, text=True).strip()
+    endpoint = f"repos/iwata-monogatari/iwata-monogatari.pages.dev/commits/{commit}/check-runs"
+    checks = json.loads(subprocess.check_output(["gh", "api", endpoint], cwd=ROOT, timeout=30))
+    for run in checks["check_runs"]:
+        if run["name"] != "Cloudflare Pages" or run["conclusion"] != "success" or run["head_sha"] != commit:
+            continue
+        match = re.search(r"https://[a-f0-9]{8}\.iwata-monogatari\.pages\.dev\b", run["output"]["summary"] or "")
+        if match:
+            req = urllib.request.Request(match[0] + url, headers={"User-Agent": "release-guard-content"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if not resp.url.startswith(match[0] + "/"):
+                    return False
+                release = remove_network_markup(resp.read().decode("utf-8"), variants, original)
+            return content_sha256_text(release) == entry["content_sha256"]
+    return False
 
 
 def check_live_content(local=None):
@@ -519,8 +560,10 @@ def check_live_content(local=None):
             live_text = fetch_live_text(live_url_for(entry["url"]), cachebust)
         except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
             return (entry["url"], f"fetch failed: {exc}")
-        live_text = remove_network_markup(live_text, navigation[live_url_for(entry["url"])])
+        live_text = remove_network_markup(live_text, navigation[live_url_for(entry["url"])], page_path_for_url(entry["url"]).read_text(encoding="utf-8"))
         if content_sha256_text(live_text) != entry["content_sha256"]:
+            if 'class="__cf_email__"' in live_text and check_email_rendering(entry, live_text, navigation[live_url_for(entry["url"])]):
+                return None
             return (entry["url"], "live content differs from stamped local file")
         return None
 

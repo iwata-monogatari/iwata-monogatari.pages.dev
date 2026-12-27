@@ -11,7 +11,9 @@ def original_dictionary_layout(text):
 def apply_dictionary_layout(text):
  text=original_dictionary_layout(text)
  style='<!-- dictionary-layout:style --><link rel="stylesheet" href="'+PHOTO_CSS+'"><link rel="stylesheet" href="/assets/css/enshu-dictionary-layout.css?v=20261114"><!-- /dictionary-layout:style -->'
- text=text.replace('</head>',style+'</head>',1)
+ # Preserve the approved order when rebuilding c006 with the search styles.
+ anchor='<style>#search{' if '<style>#search{' in text.partition('</head>')[0] else '</head>'
+ text=text.replace(anchor,style+anchor,1)
  hero=re.search(r'<section class="hero">(.*?)</section>',text,re.S)
  assert hero,'Dictionary introduction missing'
  replacement='<section class="hero dictionary-photo-hero"><div class="dictionary-hero-copy">'+hero[1]+'</div>'+figure('street','dictionary-lead')+'</section>'
